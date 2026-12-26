@@ -1,0 +1,13 @@
+bin/
+obj/
+*.log
+*.flag
+*.json
+*.tmp
+*.dll
+*.exe
+*.user
+*.pdb
+status.txt
+.vs/
+external/

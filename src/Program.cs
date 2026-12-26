@@ -1,0 +1,755 @@
+using System.Runtime.InteropServices;
+using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
+using System.Collections.Concurrent;
+using WindowsTouchBar.Device;
+using WindowsTouchBar.Events;
+class HaloDeck
+{
+    [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint flags, UIntPtr info);
+    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+    static void Log(string s) => File.WriteAllText("status.txt", DateTime.Now + " " + s);
+    [STAThread]
+    static int Main(string[] args)
+    {
+        Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        if (args.Contains("--check-picker"))
+        {
+            if (File.Exists("preferiti.json") || !File.Exists("picker-test-only"))
+                return 3;
+            new Favorites().SelectApps(true);
+            return 0;
+        }
+#if HARDWARE
+ bool test=args.Contains("--test");
+#else
+        bool test = true;
+#endif
+        bool enablePreview = args.Contains("--browser-preview");
+        using var unique = new Mutex(true, "Local" + (char)92 + (test ? "HaloDeckCheck" : "HaloDeckPanel"), out var first);
+        if (!first)
+            return 2;
+        try
+        {
+            Log("Opening");
+            using var dev = test ? null : UsbIpTouchBarTransport.Open();
+            int w = dev?.Width ?? 2008, h = dev?.Height ?? 60;
+            if (w < 1800 || h != 60)
+                throw new Exception("Unexpected dimensions");
+            var q = new ConcurrentQueue<TouchEventArgs>();
+            Exception? failure = null;
+            if (dev != null)
+            {
+                dev.Event += e => q.Enqueue(e);
+                dev.Failed += e => Volatile.Write(ref failure, e);
+            }
+            using var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            using var font = new Font("Segoe UI Semibold", 24, FontStyle.Regular, GraphicsUnit.Pixel);
+            using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            Color[][] palettes ={
+ new[]{Color.FromArgb(135,197,247),Color.FromArgb(236,241,247),Color.FromArgb(177,196,216)},
+ new[]{Color.FromArgb(149,209,196),Color.FromArgb(239,244,242),Color.FromArgb(172,196,190)},
+ new[]{Color.FromArgb(225,193,148),Color.FromArgb(245,241,235),Color.FromArgb(199,190,181)}};
+            int Slot(int x, int screen) => Math.Clamp(x, 0, w - 1) * (screen == 3 ? 13 : 12) / w;
+            int FunctionKey(int x) => Slot(x, 3) == 0 ? 0 : 111 + Slot(x, 3);
+            if (test)
+            {
+                foreach (int widthIndex in Enumerable.Range(0, 13))
+                {
+                    int center = (2 * widthIndex + 1) * w / 26;
+                    if (FunctionKey(center) != (widthIndex == 0 ? 0 : 111 + widthIndex))
+                        throw new Exception("Mapping");
+                }
+            }
+            int page = 0, theme = 0, down = -1, cpu = 0, touches = 0;
+            var strip = new AppStrip(w);
+            Tile[]? visible = null;
+            if (test)
+                AppStrip.Check();
+            var privacy = new Privacy();
+            if (!test)
+                privacy.Read();
+            else
+                privacy.Mic = privacy.Cam = 1;
+            var light = new Light();
+            var fav = new Favorites();
+            if (test)
+            {
+                light.Level = 65;
+            }
+            else
+            {
+                _ = Task.Run(() => light.Change(0));
+                Favorites.Sta(() => fav.Load(false));
+            }
+            using var sound = new Sound();
+            if (!test)
+                sound.Refresh();
+            else
+                sound.Level = .42f;
+            var player = new Player();
+            if (!test)
+                _ = Task.Run(player.Watch);
+            int back = 0, drag = 0;
+            long timeout = 0, hold = 0;
+            double brightnessPreview = 0;
+            double preview = 0;
+            Track origin = Track.Empty;
+            string opened = "";
+            const float inset = 32;
+            using var browser = new BrowserPreview();
+            var scrub = new ScrubQueue(player);
+            float Ratio(int x, int left, int right) => Math.Clamp((x - w * left / 12f - inset) / (w * (right - left) / 12f - 2 * inset), 0, 1);
+            string TimeText(double seconds)
+            {
+                var span = TimeSpan.FromSeconds(seconds);
+                return ((int)span.TotalMinutes) + ":" + span.Seconds.ToString("00");
+            }
+            if (test)
+            {
+
+                if (Ratio((int)(w * 3 / 12f + inset), 3, 9) != 0 || Ratio((int)Math.Ceiling(w * 9 / 12f - inset), 3, 9) != 1 || Ratio(w / 2, 3, 9) != .5f)
+                    throw new Exception("Scrub geometry");
+                if (Ratio(0, 2, 10) != 0 || Ratio(w, 2, 10) != 1 || Math.Abs(Ratio(w / 2, 2, 10) - .5) > .001)
+                    throw new Exception("Slider");
+            }
+            GetSystemTimes(out long i, out long k, out long u);
+            for (int frame = 0; !File.Exists("stop.flag"); frame++)
+            {
+                if (!test && File.Exists("open-favorites.flag"))
+                {
+                    try
+                    {
+                        File.Delete("open-favorites.flag");
+                        fav.Edit();
+                    }
+                    catch (IOException) { }
+                }
+                if (Volatile.Read(ref failure) is Exception err)
+                    throw err;
+                if (frame % 100 == 99 && page == 0)
+                    _ = Task.Run(() => light.Change(0));
+                if (!test && frame % 28 == 0)
+                    privacy.Read();
+                long tick = Environment.TickCount64;
+                var track = player.Current;
+                if (test && page == 5)
+                    track = new(null, "sample", false, true, 0, 295, frame == 5 ? 0 : frame == 6 ? 295 : 99, 1, tick);
+                if (!test && frame % 35 == 0 && drag != 1)
+                    sound.Refresh();
+                if (!test && down < 0)
+                {
+                    if (page == 4 && tick > timeout)
+                        page = back;
+                    if (page == 8 && tick > timeout)
+                        page = 0;
+                    if (!track.Playing)
+                        opened = "";
+                    if (track.Source == null)
+                    {
+                        opened = "";
+                        if (page == 5)
+                            page = 0;
+                        if (back == 5)
+                            back = 0;
+                    }
+                    else if (track.Playing && track.Auto && track.Id != opened && page != 4 && page != 8)
+                    {
+                        page = 5;
+                        opened = track.Id;
+                    }
+                }
+                if (visible != fav.Tiles)
+                {
+                    visible = fav.Tiles;
+                    strip.Reset(visible.Length);
+                    if (drag == 4)
+                    {
+                        drag = 0;
+                        down = -1;
+                    }
+                }
+                if (drag != 4)
+                    strip.Step();
+                while (q.TryDequeue(out var e))
+                {
+                    int slot = Slot(e.X, page);
+                    if (e.TouchEventType == TouchEventType.TouchDown)
+                    {
+                        down = e.X;
+                        drag = 0;
+                        if (page == 0 && slot >= 1 && slot <= 3)
+                        {
+                            drag = 4;
+                            strip.Begin(e.X);
+                        }
+                        if (page == 8 && slot >= 2 && slot < 9)
+                            drag = 3;
+                        if (page == 4)
+                        {
+                            timeout = tick + 4000;
+                            if (slot >= 2 && slot < 10)
+                                drag = 1;
+                        }
+                        if (page == 5 && slot >= 3 && slot < 9 && track.Seek)
+                        {
+                            drag = 2;
+                            origin = track;
+                            lock (player.Gate)
+                                browser.Begin(player.Title);
+                        }
+                    }
+                    if (down < 0)
+                        continue;
+                    bool up = e.TouchEventType == TouchEventType.TouchUp;
+                    if (drag == 4)
+                    {
+                        int choice = strip.Move(e.X, up);
+                        if (up)
+                        {
+                            touches++;
+                            drag = 0;
+                            down = -1;
+                            if (visible == fav.Tiles)
+                            {
+                                if (choice > 0)
+                                    fav.Tap(choice);
+                                else if (choice == 0 && visible.Length < 4)
+                                    fav.Edit();
+                            }
+                        }
+                        continue;
+                    }
+                    if (drag != 0)
+                    {
+                        if (drag == 3)
+                        {
+                            brightnessPreview = Ratio(e.X, 2, 9);
+                            timeout = tick + 3500;
+                            if (up)
+                            {
+                                int delta = (int)Math.Round(brightnessPreview * 100) - light.Level;
+                                if (light.Level >= 0)
+                                    _ = Task.Run(() => light.Change(delta));
+                            }
+                        }
+                        else if (drag == 1)
+                        {
+                            sound.Set(Ratio(e.X, 2, 10));
+                            timeout = tick + 3000;
+                        }
+                        else
+                        {
+                            preview = origin.Start + Ratio(e.X, 3, 9) * (origin.End - origin.Start);
+                            scrub.Push(origin, preview, up);
+                            if (up)
+                            {
+                                hold = tick + 1100;
+                                browser.Dispose();
+                            }
+                        }
+                        if (up)
+                        {
+                            touches++;
+                            drag = 0;
+                            down = -1;
+                        }
+                        continue;
+                    }
+                    if (!up)
+                        continue;
+                    touches++;
+                    if (page == 4)
+                    {
+                        if (slot == 0 || slot == 11)
+                            page = back;
+                        else if (slot == 1)
+                            sound.Toggle();
+                    }
+                    else if (page == 5)
+                    {
+                        if (slot == 0)
+                            page = 0;
+                        else if (slot == 1 && track.Source != null)
+                            _ = track.Source.TryTogglePlayPauseAsync();
+                        else if (slot == 10 && track.Seek && player.Rejected <= tick)
+                            _ = player.SeekTo(track, track.Now + 15);
+                        else if (slot == 11)
+                        {
+                            back = 5;
+                            page = 4;
+                            timeout = tick + 4000;
+                            sound.Refresh();
+                        }
+                    }
+                    else if (page == 6)
+                    {
+                        if (slot == 0 || Math.Abs(e.X - down) > 110)
+                            page = 0;
+                        else if (slot >= 10)
+                            fav.Edit();
+                        else if (slot == Slot(down, 6))
+                            fav.Tap(slot);
+                    }
+                    else if (Math.Abs(e.X - down) > 110)
+                        page = (page + (down > e.X ? 1 : 3)) % 4;
+                    else if (page == 3)
+                    {
+                        int key = FunctionKey(e.X);
+                        if (key == 0)
+                            page = 0;
+                        else
+                            Press(key);
+                    }
+                    else if (page == 7)
+                    {
+                        if (slot == 0)
+                            page = 0;
+                        else if (slot < 3)
+                            page = 6;
+                        else if (slot < 5)
+                        {
+                            page = track.Source != null ? 5 : 1;
+                            opened = track.Id;
+                        }
+                        else if (slot < 7)
+                            page = 2;
+                        else if (slot < 9)
+                            page = 3;
+                        else
+                            theme = (theme + 1) % 3;
+                    }
+                    else if (page == 8)
+                    {
+                        if (slot == 0 || slot == 11)
+                            page = 0;
+                        else if (slot == 1 || slot == 10)
+                        {
+                            int step = slot == 1 ? -10 : 10;
+                            _ = Task.Run(() => light.Change(step));
+                            timeout = tick + 3500;
+                        }
+                    }
+                    else if (page == 0)
+                    {
+                        switch (slot == Slot(down, 0) ? slot : -1)
+                        {
+                            case 0:
+                                page = 6;
+                                break;
+
+                            case 4:
+                                Press(177);
+                                break;
+                            case 5:
+                                Press(179);
+                                break;
+                            case 6:
+                                Press(176);
+                                break;
+                            case 7:
+                                page = 7;
+                                break;
+                            case 8:
+                                page = 8;
+                                timeout = tick + 4000;
+                                _ = Task.Run(() => light.Change(0));
+                                break;
+                            case 9:
+                                privacy.Read(true);
+                                break;
+                            case 10:
+                                privacy.ToggleCamera();
+                                break;
+                            case 11:
+                                back = 0;
+                                page = 4;
+                                timeout = tick + 4000;
+                                sound.Refresh();
+                                break;
+                        }
+                    }
+                    else if (slot == 0)
+                        page = 0;
+                    else if (slot == 11)
+                        theme = (theme + 1) % 3;
+                    else if (slot == 10)
+                    {
+                        back = page;
+                        page = 4;
+                        timeout = tick + 4000;
+                        sound.Refresh();
+                    }
+                    else if (slot == 9)
+                    {
+                        if (track.Source != null)
+                        {
+                            page = 5;
+                            opened = track.Id;
+                        }
+                        else
+                            page = 1;
+                    }
+                    else if (page == 2 && slot < 9)
+                        page = 0;
+                    else if (page == 1 && slot < 6)
+                        page = 0;
+                    else
+                        Press(new[] { 0, 0, 0, 0, 0, 0, 177, 179, 176, 0, 0, 0 }[slot]);
+                    down = -1;
+                }
+                if (!test && frame % 15 == 0)
+                {
+                    GetSystemTimes(out long a, out long b, out long c);
+                    long total = b - k + c - u;
+                    if (total > 0)
+                        cpu = (int)Math.Clamp(100 - 100 * (a - i) / total, 0, 100);
+                    i = a;
+                    k = b;
+                    u = c;
+                }
+                if (enablePreview && !test && drag == 2 && origin.Id == track.Id && player.Rejected <= tick)
+                    browser.Update();
+                else
+                    browser.Dispose();
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.Black);
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    Color C(int x) => palettes[theme][x];
+                    void Glass(RectangleF r, bool lit = false)
+                    {
+                        var c = lit ? C(0) : Color.FromArgb(160, 178, 205);
+                        using var body = new LinearGradientBrush(r, Color.Black, Color.Black, 90f);
+                        body.InterpolationColors = new ColorBlend
+                        {
+                            Colors = new[] { Color.FromArgb(93, c), Color.FromArgb(48, c), Color.FromArgb(32, c), Color.FromArgb(56, c) },
+                            Positions = new[] { 0f, .16f, .74f, 1f }
+                        };
+                        using var path = new GraphicsPath();
+                        path.AddRoundedRectangle(r, new SizeF(46, 46));
+                        g.FillPath(body, path);
+                        using var edgeBrush = new LinearGradientBrush(r, Color.FromArgb(133, c), Color.FromArgb(49, c), 90f);
+                        using var edge = new Pen(edgeBrush, 1.3f);
+                        g.DrawPath(edge, path);
+                    }
+                    void Key(int x, int n, string s, int col)
+                    {
+                        float unit = w / (page == 3 ? 13f : 12f);
+                        var r = new RectangleF(unit * x + 6, 4, unit * n - 12, 52);
+                        if (!(page == 5 && x is 2 or 9) && !(page == 8 && x == 9) && !(page == 4 && x == 10))
+                            Glass(r, down >= 0 && Slot(down, page) >= x && Slot(down, page) < x + n);
+                        using var fg = new SolidBrush(C(col));
+                        g.DrawString(s, font, fg, r, fmt);
+                    }
+                    void Slider(int left, int right, double fraction, bool enabled)
+                    {
+                        float x = w * left / 12f + inset, end = w * right / 12f - inset, pos = x + (end - x) * (float)Math.Clamp(fraction, 0, 1);
+                        using var rail = new Pen(Color.FromArgb(61, 65, 75), 8) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                        using var grad = new LinearGradientBrush(new PointF(x, 30), new PointF(end, 30), C(0), C(1));
+                        using var fill = new Pen(grad, 8) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                        g.DrawLine(rail, x, 30, end, 30);
+                        if (pos > x)
+                            g.DrawLine(fill, x, 30, pos, 30);
+                        if (enabled)
+                        {
+                            using var glow = new SolidBrush(Color.FromArgb(48, C(0)));
+                            g.FillEllipse(glow, pos - 19, 11, 38, 38);
+                            g.FillEllipse(Brushes.Black, pos - 15, 15, 30, 30);
+                            using var knob = new LinearGradientBrush(new PointF(pos, 17), new PointF(pos, 43), Color.White, Color.FromArgb(209, 222, 239));
+                            g.FillEllipse(knob, pos - 13, 17, 26, 26);
+                        }
+                    }
+                    string volume = sound.Level < 0 ? "—" : Math.Round(sound.Level * 100) + "%";
+                    if (page == 4)
+                    {
+                        Key(0, 1, "‹  Indietro", 0);
+                        Key(1, 1, sound.Muted ? "Riattiva" : "Muto", 1);
+                        Slider(2, 10, sound.Level, sound.Level >= 0);
+                        Key(10, 1, volume, 1);
+                        Key(11, 1, "Fine", 0);
+                    }
+                    else if (page == 5)
+                    {
+                        Key(0, 1, "‹  Home", 0);
+                        Key(1, 1, "", 1);
+                        lock (player.Gate)
+                        {
+                            if (drag == 2 && browser.Thumb != null)
+                            {
+                                g.DrawImageUnscaled(browser.Thumb, w / 12 + 33, 2);
+                            }
+                            else
+                            {
+                                if (!test && player.Art != null)
+                                    g.DrawImageUnscaled(player.Art, w / 12 + 7, 3);
+                                g.DrawString(track.Playing ? "Ⅱ" : "▶", font, Brushes.White, new PointF(w / 12f * (test || player.Art == null ? 1.5f : 1.82f), 29), fmt);
+                            }
+                        }
+                        double pos = (drag == 2 || tick < hold) && origin.Id == track.Id ? preview : track.Now;
+                        Key(2, 1, TimeText(pos), drag == 2 ? 0 : 1);
+                        if (track.End > track.Start)
+                        {
+                            Slider(3, 9, (pos - track.Start) / (track.End - track.Start), track.Seek);
+                            Key(9, 1, TimeText(track.End), 2);
+                        }
+                        else
+                        {
+                            lock (player.Gate)
+                            {
+                                Key(3, 7, player.Title.Length > 55 ? player.Title[..55] + "…" : player.Title, 1);
+                            }
+                        }
+                        if (player.Rejected > tick || !track.Seek)
+                            Key(10, 1, player.Rejected > tick ? "Negato" : "Solo lettura", 2);
+                        else
+                            Key(10, 1, "+15 s", 1);
+                        Key(11, 1, sound.Muted ? "Muto" : "Vol  " + volume, 0);
+                    }
+                    else
+                        if (page == 8)
+                        {
+                            Key(0, 1, "‹  Home", 1);
+                            Key(1, 1, "−", 1);
+                            Slider(2, 9, drag == 3 ? brightnessPreview : Math.Max(0, light.Level) / 100.0, true);
+                            Key(9, 1, light.Error ? "—" : (drag == 3 ? Math.Round(brightnessPreview * 100) : light.Level) + "%", 0);
+                            Key(10, 1, "+", 1);
+                            Key(11, 1, "Fine", 0);
+                        }
+                        else if (page == 7)
+                        {
+                            Key(0, 1, "‹  Home", 1);
+                            Key(1, 2, "Preferiti", 1);
+                            Key(3, 2, "Riproduzione", 1);
+                            Key(5, 2, "Sistema", 1);
+                            Key(7, 2, "F1 – F12", 1);
+                            Key(9, 3, "Tema   ·   " + new[] { "Oceano", "Salvia", "Sabbia" }[theme], 0);
+                        }
+                        else if (page == 0)
+                        {
+                            float unit = w / 12f;
+                            void Group(int first, int count)
+                            {
+                                var rect = new RectangleF(first * unit + 7, 4, count * unit - 14, 52);
+                                Glass(rect, first == 0);
+                                using var edge = new Pen(Color.FromArgb(65, 180, 200, 224), 1);
+                                for (int j = 1; j < count; j++)
+                                    g.DrawLine(edge, (first + j) * unit, 20, (first + j) * unit, 40);
+                            }
+                            var tiles = fav.Tiles;
+                            Group(0, 1);
+                            Group(4, 3);
+                            Group(8, 4);
+                            if (tiles.Length > 0)
+                                strip.Draw(g, tiles, C(0));
+                            for (int j = 0; j < 12; j++)
+                            {
+                                float center = (j + .5f) * unit;
+                                if (drag != 4 && down >= 0 && Slot(down, 0) == j)
+                                    Glass(new RectangleF(unit * j + 8, 4, unit - 16, 52), true);
+                                bool off = j == 9 && privacy.Mic == 0 || j == 10 && privacy.Cam == 0 || j == 11 && sound.Muted;
+                                bool unknown = j == 9 && privacy.Mic < 0 || j == 10 && (privacy.Busy != 0 || privacy.Cam < 0);
+                                Color ink = off ? Color.FromArgb(255, 117, 110) : unknown ? Color.Silver : Color.FromArgb(248, 248, 250);
+                                using var b = new SolidBrush(ink);
+                                using var p = new Pen(ink, 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+                                g.TranslateTransform(center, 30);
+                                if (j >= 4)
+                                    g.ScaleTransform(.91f, .91f);
+                                if (j == 0)
+                                {
+                                    for (int i0 = 0; i0 < 4; i0++)
+                                    {
+                                        var tile = new RectangleF(i0 % 2 * 17 - 15, i0 / 2 * 17 - 15, 12, 12);
+                                        if (i0 == 1)
+                                            g.FillRoundedRectangle(b, tile, new SizeF(4, 4));
+                                        else
+                                            g.DrawRoundedRectangle(p, tile, new SizeF(4, 4));
+                                    }
+                                }
+                                else if (j <= 3)
+                                {
+                                    if (tiles.Length == 0 && j == 2)
+                                    {
+                                        using var accent = new SolidBrush(C(0));
+                                        g.DrawString(fav.Note != "" ? fav.Note : "+   Aggiungi preferiti", font, accent, 0, 0, fmt);
+                                    }
+                                }
+                                else if (j == 4 || j == 6)
+                                {
+                                    int d = j == 4 ? -1 : 1;
+                                    for (int shift = -1; shift <= 1; shift += 2)
+                                        g.FillPolygon(b, new PointF[] { new(shift * 10 - d * 9, -13), new(shift * 10 + d * 10, 0), new(shift * 10 - d * 9, 13) });
+                                }
+                                else if (j == 5)
+                                {
+                                    if (track.Playing)
+                                    {
+                                        g.FillRoundedRectangle(b, new RectangleF(-12, -15, 8, 30), new SizeF(2, 2));
+                                        g.FillRoundedRectangle(b, new RectangleF(4, -15, 8, 30), new SizeF(2, 2));
+                                    }
+                                    else
+                                        g.FillPolygon(b, new PointF[] { new(-10, -16), new(15, 0), new(-10, 16) });
+                                }
+                                else if (j == 7)
+                                {
+                                    p.Width = 3.4f;
+                                    g.DrawLines(p, new PointF[] { new(6, -13), new(-7, 0), new(6, 13) });
+                                }
+                                else if (j == 8)
+                                {
+                                    g.DrawRoundedRectangle(p, new RectangleF(-20, -2, 40, 17), new SizeF(3, 3));
+                                    for (int a = -2; a <= 2; a++)
+                                    {
+                                        g.DrawLine(p, a * 7 - 1, 4, a * 7 + 1, 4);
+                                        g.DrawLine(p, a * 6, -8, a * 9, -15 + Math.Abs(a));
+                                    }
+                                    g.DrawLine(p, -9, 10, 9, 10);
+                                }
+                                else if (j == 9)
+                                {
+                                    g.DrawRoundedRectangle(p, new RectangleF(-5.5f, -16, 11, 21), new SizeF(5.5f, 5.5f));
+                                    g.DrawArc(p, -12, -12, 24, 23, 0, 180);
+                                    g.DrawLine(p, 0, 11, 0, 16);
+                                    g.DrawLine(p, -6, 16, 6, 16);
+                                }
+                                else if (j == 10)
+                                {
+                                    g.DrawRoundedRectangle(p, new RectangleF(-18, -11, 25, 22), new SizeF(6, 6));
+                                    g.DrawPolygon(p, new PointF[] { new(10, -6), new(20, -12), new(20, 12), new(10, 6) });
+                                }
+                                else
+                                {
+                                    g.FillPolygon(b, new PointF[] { new(-19, -6), new(-12, -6), new(-3, -14), new(-3, 14), new(-12, 6), new(-19, 6) });
+                                    if (!off)
+                                    for (int a = 0; a < 3; a++)
+                                    if (sound.Level >= a * .33)
+                                        g.DrawArc(p, -8 - a * 6, -7 - a * 6, 14 + a * 12, 14 + a * 12, -51, 102);
+                                }
+                                if (off)
+                                {
+                                    using var cut = new Pen(Color.FromArgb(43, 43, 45), 8);
+                                    g.DrawLine(cut, -18, -18, 18, 18);
+                                    g.DrawLine(p, -18, -18, 18, 18);
+                                }
+                                if (unknown)
+                                    g.DrawString("?", font, b, 39, 0, fmt);
+                                g.ResetTransform();
+                            }
+                        }
+                        else
+                            if (page == 6)
+                            {
+                                Key(0, 1, "‹  Home", 0);
+                                var tiles = fav.Tiles;
+                                for (int j = 0; j < tiles.Length; j++)
+                                {
+                                    Key(j + 1, 1, "", 1);
+                                    g.DrawImageUnscaled(tiles[j].Image, (int)((j + 1.5) * w / 12) - 24, 5);
+                                }
+                                if (tiles.Length == 0)
+                                    Key(1, 9, "Scegli le app da mostrare sulla Touch Bar", 2);
+                                Key(10, 2, fav.Note != "" ? fav.Note : tiles.Length == 0 ? "+   Aggiungi app" : "+   Modifica", 0);
+                            }
+                            else if (page == 3)
+                            {
+                                Key(0, 1, "‹  Home", 0);
+                                for (int j = 1; j <= 12; j++)
+                                    Key(j, 1, "F" + j, 1);
+                            }
+                            else
+                            {
+                                Key(0, 1, "‹  Home", 0);
+                                if (page == 2)
+                                {
+                                    Key(1, 2, "CPU   " + cpu + "%", 0);
+                                    var bat = SystemInformation.PowerStatus.BatteryLifePercent;
+                                    Key(3, 2, bat <= 1 ? "BAT   " + Math.Round(bat * 100) + "%" : "BAT   —", 1);
+                                    Key(5, 2, DateTime.Now.ToString("HH:mm:ss"), 2);
+                                    Key(7, 2, "‹  HOME", 0);
+                                }
+                                else
+                                {
+                                    int start = w / 12;
+                                    for (int x = start + 12; x < w / 2 - 8; x += 10)
+                                    {
+                                        double z = (double)(x - start) / (w / 2 - start);
+                                        float amp = (float)(3 + 22 * Math.Abs(Math.Sin(z * 11 + frame * .09) * Math.Cos(z * 25 - frame * .05)));
+                                        using var pen = new Pen(C(Math.Min(2, (int)(z * 3))), 5);
+                                        g.DrawLine(pen, x, 29 - amp, x, 29 + amp);
+                                    }
+                                    Key(6, 1, "|◀", 1);
+                                    Key(7, 1, "▶  II", 1);
+                                    Key(8, 1, "▶|", 1);
+                                }
+                                Key(9, 1, "VIDEO", 2);
+                                Key(10, 1, sound.Muted ? "Muto" : "Vol  " + volume, 0);
+                                Key(11, 1, "TEMA", 0);
+                            }
+                    using var line = new LinearGradientBrush(new Point(0, 0), new Point(w, 0), C(0), C(2));
+                }
+                if (test && page == 0 && strip.Max > 0 && strip.Offset == 0)
+                {
+                    bmp.Save("first.png", ImageFormat.Png);
+                    strip.Offset = strip.Target = strip.Max;
+                    continue;
+                }
+                if (test && page == 5 && frame == 7)
+                    bmp.Save("panel5.png", ImageFormat.Png);
+                if (test)
+                    bmp.Save("panel" + page + (page == 5 ? "-" + (int)track.Position : "") + ".png", ImageFormat.Png);
+                var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+                try
+                {
+                    unsafe
+                    {
+                        byte* px = (byte*)data.Scan0;
+                        for (int j = 0; j < w * h * 4; j += 4)
+                        {
+                            byte tmp = px[j];
+                            px[j] = px[j + 2];
+                            px[j + 2] = tmp;
+                        }
+                    }
+                    if (test)
+                    {
+                        byte[] buf = new byte[w * h * 4];
+                        Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+                        UsbIpTouchBarTransport.BuildFrame(buf, w, h, 1);
+                    }
+                    else
+                        dev!.SubmitRgbaFrame(data.Scan0, w * h * 4);
+                }
+                finally { bmp.UnlockBits(data); }
+                if (test)
+                {
+                    if (page == 5 && frame < 7)
+                        continue;
+                    if (++page == 9)
+                    {
+                        if (FunctionKey(w / 26) == 0)
+                            page = 0;
+                        if (page != 0)
+                            throw new Exception("Home");
+                        Log($"Offline OK cam={privacy.Cam} mic={privacy.Mic} light={light.Level} icons={fav.Tiles.Length} volume={sound.Level} media={player.Available}");
+                        return 0;
+                    }
+                    continue;
+                }
+                if (frame % 30 == 0)
+                    Log($"Live {w}x{h} frame={frame} touches={touches} page={page} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}");
+                Thread.Sleep(drag == 0 && strip.Target == strip.Offset ? 45 : 12);
+            }
+            Log("Stopped");
+            return 0;
+        }
+        catch (Exception e) { Log(e.ToString()); return 1; }
+    }
+    static void Press(int key)
+    {
+        if (key == 0)
+            return;
+        keybd_event((byte)key, 0, 0, 0);
+        keybd_event((byte)key, 0, 2, 0);
+    }
+}
