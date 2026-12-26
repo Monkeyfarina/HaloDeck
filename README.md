@@ -1,22 +1,50 @@
-# HaloDeck
+<p align="center">
+  <img src="docs/cover.png" width="100%" alt="HaloDeck — Touch Bar for Windows">
+</p>
 
-A swipeable Touch Bar for Intel MacBook Pro running Windows under Boot Camp.
+<h3 align="center">Your MacBook Pro’s Touch Bar, at home on Windows.</h3>
 
-[Guida italiana](docs/ITALIANO.md) · [Hardware setup](docs/HARDWARE.md) · [Licensing](NOTICE.md)
+<p align="center">
+  <a href="docs/ITALIANO.md">Italiano</a> &nbsp; · &nbsp;
+  <a href="#try-the-preview">Try the preview</a> &nbsp; · &nbsp;
+  <a href="docs/HARDWARE.md">Hardware setup</a> &nbsp; · &nbsp;
+  <a href="LICENSE">MIT license</a>
+</p>
 
-![Home with media controls and the compact system strip](docs/home.png)
+HaloDeck brings app shortcuts, media playback and system controls to the Touch Bar on Intel MacBook Pro models running Windows through Boot Camp. Swipe through your apps with one finger while the playback and volume buttons stay in place.
 
-**Developer preview** · Windows x64 · .NET 10 · Italian interface
+> [!NOTE]
+> **Developer preview** for Windows x64 and .NET 10. The interface is in Italian. The default build generates sample screens without changing your drivers. Physical hardware requires a separate build.
 
-Keep your four most-used apps on the left. Swipe across their icons to reach up to nine favorites without moving the playback keys. Tap the chevron for system information, themes and F1–F12.
+## A tour of the Touch Bar
 
-![Video controls with a seek slider and separate time labels](docs/video.png)
+### Keep your favorite apps within reach
 
-When a compatible player starts, HaloDeck shows the timeline. Drag to seek, tap **+15 s** to skip ahead, or tap **Home** to dismiss. Browser metadata can be ambiguous. Some players only supply a title or a read-only timeline.
+![Home with an app grid, playback buttons and four system controls](docs/home.png)
 
-## Try it without hardware
+Tap the grid, choose up to nine apps in the order you want, then press **Salva**. The first four appear on Home. Swipe left across the icons for the rest. The thin line below them tracks your position.
 
-Install the .NET 10 SDK on Windows. From the repository root in PowerShell, run
+### Jump to the right moment
+
+![Playback timeline with separate elapsed and total times](docs/video.png)
+
+Start a video in a compatible player and the timeline appears automatically. Drag to seek, tap **+15 s** to skip ahead or tap **Home** to dismiss it. Some sites provide only a title or a read-only timeline. Browsers can also report music as video.
+
+### Adjust the keyboard by feel
+
+![Keyboard backlight slider at 65 percent](docs/light.png)
+
+Tap the keyboard icon, drag the slider and lift your finger to set the backlight. Use **−** and **+** for smaller steps. Tap the speaker on Home for the volume slider.
+
+### Bring back the function row
+
+![Function keys F1 through F12 and a dedicated Home button](docs/keys.png)
+
+Open the chevron on Home and choose **F1 – F12**. The Home button stays on the left. The same menu also offers system information and three color themes.
+
+## Try the preview
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows. Open PowerShell in the [source folder](https://github.com/Monkeyfarina/HaloDeck/archive/refs/heads/main.zip) after extracting it.
 
 ```powershell
 dotnet publish src/HaloDeck.csproj -c Release -o bin/preview
@@ -24,20 +52,23 @@ dotnet bin/preview/HaloDeck.dll --test
 Get-Content bin/preview/status.txt
 ```
 
-The default build renders sample panels as PNG files in the output directory and checks swipe gestures, F-key mapping and slider limits. It exits after rendering. It does not install drivers or connect to a physical panel.
+Look for **Offline OK** in the status file. Open `bin/preview` to see the PNGs. The app exits after checking swipe gestures, slider limits and function-key mapping.
 
-## Using the physical panel
+| Want to… | Start here |
+| --- | --- |
+| Connect a physical Touch Bar | [Hardware build and recovery](docs/HARDWARE.md) |
+| Understand driver and library terms | [Third-party notices](NOTICE.md) |
+| Report a problem | [Open an issue](https://github.com/Monkeyfarina/HaloDeck/issues) with your Mac model, Windows build and steps to reproduce it. Omit logs and favorites. |
 
-See [hardware setup and recovery](docs/HARDWARE.md). The original prototype ran on a MacBookPro16,1 with a 2008 × 60 panel on Windows 11. The public variant has been compiled with the external hardware sources. Its device support has not been independently tested on other models.
+The original prototype ran on a **MacBookPro16,1** with a **2008 × 60** panel under Windows 11. The public hardware target compiles with separately obtained sources. Other models remain unverified.
 
-- The keyboard button opens a backlight slider. The speaker opens system volume.
-- Mic toggles the default recording endpoint. The camera button requests elevation to disable or enable the supported built-in FaceTime camera system-wide. A red slash indicates mute or disablement. A white icon does not indicate recording.
-- Use the grid to manage favorites. Search for applications, choose them in order and press **Salva**.
+## Privacy and device controls
 
-## Privacy
+- **Microphone** toggles the default recording endpoint. Apps using other inputs may still capture sound.
+- **Camera** requests administrator approval to disable or enable the supported FaceTime HD camera across Windows. A red slash indicates mute or disablement. A white icon does not indicate recording.
+- **Browser preview** is off by default. With `--browser-preview`, dragging the timeline may display an in-memory crop of the center of the foreground Chrome or Edge window when the title matches. It can include other page content. Protected video may appear blank.
+- **Local files** include status logs and favorites with app paths. Keep them out of public issues.
 
-The optional `--browser-preview` switch enables a temporary screen crop while scrubbing. With Chrome or Edge in front and matching title metadata, the crop covers the center of the window and may include other visible page content. It is processed in memory. Protected video may be blank. Leave the switch off for shared or sensitive screens.
+---
 
-Favorites, including local app paths, and status logs stay in the local build folder. Do not attach these to public issues. Report the model identifier, OS build, behavior and reproduction steps instead.
-
-[MIT](LICENSE) covers the original source in this repository. Hardware support requires separately obtained code with its own terms. Independent project, unaffiliated with Apple or Microsoft.
+Original HaloDeck source is available under the [MIT license](LICENSE). External hardware components have [separate terms](NOTICE.md). HaloDeck is an independent project unaffiliated with Apple or Microsoft.
