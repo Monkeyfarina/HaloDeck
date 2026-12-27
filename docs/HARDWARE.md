@@ -4,9 +4,9 @@ This is an experimental developer build for a Touch Bar already configured with 
 
 ## Installed version
 
-The [beta installer](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.3) contains the desktop app and original source. On an already prepared Mac, close other renderers and choose **HaloDeck Touch Bar** from Start. If the device is unavailable the helper offers this guide. If it is bound, the helper requests confirmation before downloading and compiling. Allow 2 GB of free space. Close the physical renderer via the notification area.
+The [beta installer](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.8.0) contains the desktop app and original source. On an already prepared Mac, close other renderers and choose **Win+A → HaloDeck → Set up** in FarinaBook. If the device is unavailable the helper offers this guide. If it is bound, the helper requests confirmation before downloading and compiling. Allow 2 GB of free space. Close the suite from the gear in Win+A.
 
-The helper pins seven external files by SHA-256 and checks the temporary Microsoft SDK 10.0.405 archive by SHA-512. NuGet restores other packages from nuget.org. The hardware build stays on the PC. If the build fails, check `setup-error.txt` under `%LOCALAPPDATA%\Programs\HaloDeck`. Never post that file without removing local paths. The original Boot Camp driver configuration is outside the scope of the installer and uninstaller.
+The helper pins seven external files by SHA-256 and checks the temporary Microsoft SDK 10.0.405 archive by SHA-512. NuGet restores other packages from nuget.org. The hardware build stays on the PC. If the build fails, check `setup-error.txt` under `%LOCALAPPDATA%\Programs\FarinaBook`. Never post that file without removing local paths. The original Boot Camp driver configuration is outside the scope of the installer and uninstaller.
 
 Desktop and the hardware build share the installer language stored in the installation folder. Run setup again to change it. In Italian, the Fn shortcuts are **HaloDeck Fn - Attiva** and **HaloDeck Fn - Rimuovi**.
 
@@ -26,8 +26,9 @@ Obtain the upstream project separately and review [its notices](https://github.c
 git clone --filter=blob:none https://github.com/LOVEgithub12/touchbar.git external/touchbar
 git -C external/touchbar checkout --detach 24a0037d7a8c1cdbfd352f9f02efc8806a393df3
 $root = (Resolve-Path external/touchbar/WindowsTouchBar-master/WindowsTouchBar).Path
-dotnet publish src/HaloDeck.csproj -c Release -o bin/hardware "-p:TouchBarRoot=$root"
-dotnet bin/hardware/HaloDeck.dll --test
+dotnet publish suite/FarinaBook.csproj -r win-x64 --self-contained true -c Release -o bin/hardware "-p:TouchBarRoot=$root"
+bin/hardware/HaloDeck.exe --test
+bin/hardware/FarinaBook.exe --test-swipe
 ```
 
 ## Before connecting
@@ -38,6 +39,6 @@ Read the [upstream setup notes](https://github.com/LOVEgithub12/touchbar/blob/24
 
 ## Run and stop
 
-On a prepared device close other renderers, then run `dotnet bin/hardware/HaloDeck.dll` as a regular desktop user. Append `--browser-preview` only if you want the screen crop described in the README. Check `bin/hardware/status.txt` for increasing frame counts.
+On a prepared device close other renderers, then run `bin/hardware/FarinaBook.exe` as a regular desktop user. Check `%LOCALAPPDATA%\HaloDeck\Data\status.txt` for increasing frame counts. To quit, open the gear in Win+A and choose **Quit FarinaBook**. For a standalone renderer, close FarinaBook first and launch `bin/hardware/HaloDeck.exe`. The standalone renderer accepts `--browser-preview` and has its own tray menu.
 
-Create an empty file named `stop.flag` in the same folder as HaloDeck.dll for a clean stop. Remove that flag before starting again. Stopping does not restore Apple controls. To revert, use your verified device-specific unbind and driver recovery procedure, then check the Apple driver, filters and device status in Windows.
+Stopping does not restore Apple controls. To revert, use your verified device-specific unbind and driver recovery procedure, then check the Apple driver, filters and device status in Windows.

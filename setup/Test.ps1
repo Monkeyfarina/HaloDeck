@@ -1,0 +1,39 @@
+# Run against a locally built release on Windows 11 x64 with PowerShell 7.
+param([Parameter(Mandatory)][string]$Installer,[switch]$VerifyHardware)
+$ErrorActionPreference = 'Stop'
+$exe = (Resolve-Path -LiteralPath $Installer).Path
+$dir = [IO.Directory]::CreateTempSubdirectory("FarinaBook test ").FullName
+New-Item -Path "$dir\isolated-test.flag" -ItemType File | Out-Null
+Write-Host "Isolated installation in $dir"
+
+function Invoke-SuiteTest([string]$File, [string]$Arguments, [int]$Seconds = 120) {
+    $process = Start-Process -FilePath $File -WorkingDirectory $dir -ArgumentList $Arguments -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit($Seconds * 1000)) { throw "Timeout running $File $Arguments" }
+    if ($process.ExitCode) { throw "$File $Arguments failed with exit code $($process.ExitCode)" }
+}
+
+foreach ($lang in 'en','it') {
+    Invoke-SuiteTest $exe "/S /LANG=$lang /D=$dir"
+    if ((Get-Content "$dir\language.txt" -Raw).Trim() -ne $lang) { throw 'Incorrect language' }
+    foreach ($path in 'Source\suite\HaloEngine.cs','Source\upstream.txt','Uninstall.exe','LICENSE','NOTICE.md') {
+        if (!(Test-Path -LiteralPath "$dir\$path")) { throw "Missing $path" }
+    }
+    if (Test-Path -LiteralPath "$dir\HidSharp.dll") { throw 'Unexpected hardware payload' }
+    Invoke-SuiteTest "$dir\FarinaBook.exe" '--test-swipe'
+    Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview 1'
+    if (!(Test-Path -LiteralPath "$dir\preview.png")) { throw 'Missing panel preview' }
+    Invoke-SuiteTest "$dir\HaloDeck.exe" '--test'
+    if ((Get-Content "$dir\status.txt" -Raw) -notmatch "Offline OK lang=$lang") { throw 'Renderer test failed' }
+    Invoke-SuiteTest "$dir\FnSetup.exe" '--check'
+    Write-Host "Passed $lang"
+}
+Invoke-SuiteTest "$dir\HaloDeck.exe" '--desktop --smoke-desktop'
+if ($VerifyHardware) {
+    Invoke-SuiteTest "$dir\HaloDeck.exe" '--verify-build' 1500
+    Write-Host 'Hardware build and offline tests passed'
+}
+Invoke-SuiteTest "$dir\Uninstall.exe" "/S _?=$dir"
+foreach ($path in 'FarinaBook.exe','HaloDeck.exe','FnSetup.exe','Source','FarinaBook.dll','language.txt') {
+    if (Test-Path -LiteralPath "$dir\$path") { throw "Uninstall left $path" }
+}
+Write-Host "Uninstall passed. Test output remains in $dir."

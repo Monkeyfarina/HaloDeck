@@ -1,28 +1,29 @@
-<p align="center">
-  <img src="docs/cover.png" width="100%" alt="HaloDeck — Touch Bar for Windows">
-</p>
+# FarinaBook
+**A single Windows 11 companion for your Intel MacBook Pro.**
 
-<h3 align="center">Your MacBook Pro’s Touch Bar, at home on Windows.</h3>
+[Download FarinaBook Setup · x64](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.8.0/FarinaBook-Setup.exe) · [Italiano](docs/ITALIANO.md) · [Release notes and checksum](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.8.0) · [Build from source](setup/README.md)
 
-<p align="center">
-  <a href="docs/ITALIANO.md">Italiano</a> &nbsp; · &nbsp;
-  <a href="#try-the-preview">Try the preview</a> &nbsp; · &nbsp;
-  <a href="docs/HARDWARE.md">Hardware setup</a> &nbsp; · &nbsp;
-  <a href="LICENSE">MIT license</a>
-</p>
+![HaloDeck Touch Bar on Windows](docs/cover.png)
 
-HaloDeck brings app shortcuts, media playback and system controls to the Touch Bar on Intel MacBook Pro models running Windows through Boot Camp. Swipe through your apps with one finger while the playback and volume buttons stay in place.
+Press **Win+A**. FarinaBook opens beside Quick Settings and hides when you dismiss it. The side panel runs in your session without adding a tray icon. HaloDeck is now the Touch Bar module of FarinaBook.
 
-## [Download HaloDeck for Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.3/HaloDeck-Setup.exe)
+| Open | What you can do |
+| --- | --- |
+| **Trackpad** | Adjust sensitivity, tap to click, natural scrolling and pinch to zoom. A long horizontal two-finger swipe sends Back or Forward to supported apps. Browsers with native gestures are excluded. |
+| **HaloDeck** | Try the on-screen bar or set up a prepared physical Touch Bar. Manage favorite apps, reconnect the panel and check Fn. |
+| **Keyboard, microphone and camera** | Adjust supported keyboard lighting, mute the default mic or change camera availability with Windows confirmation. |
+| **Power and settings** | Check battery and power plan, edit screen and sleep timers, open audio, display and network controls. |
 
-**0.1.3 beta** · [Release notes and SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.3) · [Italian guide](docs/ITALIANO.md)
+## Install
 
-1. Run **HaloDeck-Setup.exe** and choose **English** or **Italiano**, then select **Install**. This beta is unsigned. Windows may show a publisher warning.
-2. Open **HaloDeck Desktop** for a clickable on-screen bar. No SDK or drivers required. Drag with the mouse to scroll. **Fn** opens the function row.
-3. For a [prepared physical panel](docs/HARDWARE.md), close Desktop and choose **HaloDeck Touch Bar** from Start. Initial setup builds the hardware component locally and needs internet and about 2 GB of free space.
+1. Run **FarinaBook-Setup.exe** on Windows 11 x64. Choose English or Italian and decide whether to start at sign-in. This beta is unsigned.
+2. Launch **FarinaBook** from Start. Press **Win+A** or click the network and volume area. Use the gear to quit the suite, including its gestures and physical renderer.
+3. Choose **HaloDeck → Preview** to explore the desktop bar. If your device is already [prepared for USB/IP](docs/HARDWARE.md), close the preview, choose **HaloDeck → Set up** and confirm the local build. Physical Fn is a separate optional helper in Start.
 
 > [!IMPORTANT]
-> The installer leaves Apple drivers unchanged. The physical panel requires separate USB/IP configuration. Your selection applies to Desktop, the Touch Bar, favorites and the Fn helper. Run setup again to switch languages and keep your favorites.
+> Setup leaves Apple drivers unchanged. Physical mode requires a prepared panel, internet and about 2 GB free for the first local build. The panel and gestures then run in one FarinaBook process. The optional privileged Fn helper and USB service run separately. No other hardware manager should own the panel.
+
+Upgrading from HaloDeck 0.1.3? Quit the previous app and disable any custom startup shortcut. The suite reuses `%LOCALAPPDATA%\HaloDeck\Data`. The two installers are separate. After reinstalling FarinaBook, repeat the physical setup to rebuild the hardware module.
 
 ## A tour of the Touch Bar
 
@@ -93,4 +94,4 @@ The original prototype ran on a **MacBookPro16,1** with a **2008 × 60** panel u
 
 ---
 
-Original HaloDeck source is available under the [MIT license](LICENSE). External hardware components have [separate terms](NOTICE.md). HaloDeck is an independent project unaffiliated with Apple or Microsoft.
+Original FarinaBook and HaloDeck source is available under the [MIT license](LICENSE). External hardware components have [separate terms](NOTICE.md). FarinaBook is an independent project unaffiliated with Apple or Microsoft.

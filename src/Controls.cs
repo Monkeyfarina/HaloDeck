@@ -64,12 +64,12 @@ sealed class Player
     public string Title = "";
     public volatile bool Available;
     public long Rejected;
-    public async Task Watch()
+    public async Task Watch(CancellationToken stop)
     {
         Manager? manager = null;
         string last = "";
         int counter = 0;
-        while (true)
+        while (!stop.IsCancellationRequested)
         {
             try
             {

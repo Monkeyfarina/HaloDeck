@@ -1,4 +1,4 @@
-﻿Unicode true
+Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
 !include "MUI2.nsh"
@@ -6,25 +6,26 @@ ManifestDPIAware true
 !include "WinVer.nsh"
 !include "FileFunc.nsh"
 !define MUI_LANGDLL_ALLLANGUAGES
-!define MUI_LANGDLL_WINDOWTITLE "HaloDeck"
+!define MUI_LANGDLL_WINDOWTITLE "FarinaBook"
 !define MUI_LANGDLL_INFO "Choose your language / Scegli la lingua"
-Name "HaloDeck"
+Name "FarinaBook"
 OutFile "${DEST}"
-InstallDir "$LOCALAPPDATA\Programs\HaloDeck"
+InstallDir "$LOCALAPPDATA\Programs\FarinaBook"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
 !insertmacro MUI_RESERVEFILE_LANGDLL
-VIProductVersion "0.1.3.0"
-VIAddVersionKey "ProductName" "HaloDeck"
-VIAddVersionKey "FileDescription" "HaloDeck Setup (Windows x64)"
-VIAddVersionKey "FileVersion" "0.1.3"
-VIAddVersionKey "LegalCopyright" "HaloDeck contributors"
+VIProductVersion "0.8.0.0"
+VIAddVersionKey "ProductName" "FarinaBook"
+VIAddVersionKey "FileDescription" "FarinaBook Setup (Windows x64)"
+VIAddVersionKey "FileVersion" "0.8.0"
+VIAddVersionKey "LegalCopyright" "FarinaBook contributors"
 !define MUI_ICON "..\src\HaloDeck.ico"
 !define MUI_UNICON "..\src\HaloDeck.ico"
-!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\HaloDeck"
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FarinaBook"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TEXT "$(Welcome)"
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch
@@ -35,27 +36,31 @@ VIAddVersionKey "LegalCopyright" "HaloDeck contributors"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Italian"
-LangString Welcome ${LANG_ENGLISH} "Install HaloDeck for your Windows account.$\r$\n$\r$\nDesktop runs on screen, even without a Touch Bar. Use the Start menu for the optional hardware mode. It requires a separately configured Apple Touch Bar and internet access.$\r$\n$\r$\nSetup does not change drivers or add a login task."
-LangString Welcome ${LANG_ITALIAN} "Installa HaloDeck per il tuo account Windows.$\r$\n$\r$\nLa barra Desktop funziona sullo schermo anche senza Touch Bar. Dal menu Start puoi attivare la modalità hardware, che richiede una Touch Bar già configurata e Internet.$\r$\n$\r$\nIl programma non modifica i driver e non si avvia da solo all'accesso."
-LangString Ready ${LANG_ENGLISH} "Open HaloDeck Desktop now, or choose HaloDeck Touch Bar from Start for a prepared device. Close one mode before starting the other. For physical Fn, choose HaloDeck Fn - Enable from Start (optional, administrator access required)."
-LangString Ready ${LANG_ITALIAN} "Apri HaloDeck Desktop ora o scegli HaloDeck Touch Bar dal menu Start per un dispositivo già configurato. Chiudi una modalità prima di aprire l'altra. Per Fn fisico scegli HaloDeck Fn - Attiva dal menu Start (facoltativo, richiede privilegi amministrativi)."
-LangString Start ${LANG_ENGLISH} "Open HaloDeck Desktop"
-LangString Start ${LANG_ITALIAN} "Apri HaloDeck Desktop"
-LangString CloseFirst ${LANG_ENGLISH} "Close HaloDeck first."
-LangString CloseFirst ${LANG_ITALIAN} "Chiudi prima HaloDeck."
-LangString Required ${LANG_ENGLISH} "Windows 10/11 x64 required."
-LangString Required ${LANG_ITALIAN} "È necessario Windows 10 o 11 a 64 bit."
+LangString Welcome ${LANG_ENGLISH} "Install FarinaBook for your account. Open Win+A for trackpad gestures, audio, display, power and HaloDeck.$\r$\n$\r$\nPhysical Touch Bar support needs a prepared USB/IP device and internet for the first build. Setup leaves drivers unchanged. Choose whether to start at sign-in on the next page."
+LangString Welcome ${LANG_ITALIAN} "Installa FarinaBook per il tuo account. Premi Win+A per gestire trackpad, audio, schermo, energia e HaloDeck.$\r$\n$\r$\nLa Touch Bar fisica richiede USB/IP già configurato e Internet per la prima compilazione. I driver restano invariati. Nella pagina successiva scegli se avviare la suite con Windows."
+LangString Ready ${LANG_ENGLISH} "Press Win+A and select HaloDeck to set up a prepared Touch Bar or open the desktop preview. Physical Fn is optional and requires administrator access. Use the gear in FarinaBook to quit."
+LangString Ready ${LANG_ITALIAN} "Premi Win+A e seleziona HaloDeck per configurare una Touch Bar predisposta o provare l’anteprima. Fn fisico è facoltativo e richiede privilegi amministrativi. Per uscire usa l’ingranaggio di FarinaBook."
+LangString Start ${LANG_ENGLISH} "Open FarinaBook"
+LangString Start ${LANG_ITALIAN} "Apri FarinaBook"
+LangString Auto ${LANG_ENGLISH} "Start FarinaBook at sign-in"
+LangString Auto ${LANG_ITALIAN} "Avvia FarinaBook con Windows"
+LangString CloseFirst ${LANG_ENGLISH} "Quit FarinaBook from Win+A and close HaloDeck first."
+LangString CloseFirst ${LANG_ITALIAN} "Esci da FarinaBook tramite Win+A e chiudi HaloDeck prima di procedere."
+LangString Required ${LANG_ENGLISH} "Windows 11 x64 required."
+LangString Required ${LANG_ITALIAN} "È necessario Windows 11 a 64 bit."
 LangString FnOn ${LANG_ENGLISH} "Enable"
 LangString FnOn ${LANG_ITALIAN} "Attiva"
 LangString FnOff ${LANG_ENGLISH} "Remove"
 LangString FnOff ${LANG_ITALIAN} "Rimuovi"
 Function Launch
-  Exec '"$INSTDIR\HaloDeck.exe" --installed --desktop'
+  Exec '"$INSTDIR\FarinaBook.exe"'
 FunctionEnd
 !macro CheckRunning
   System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\HaloDeckPanel") p.r0'
   System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\HaloDeckHardwareSetup") p.r1'
+  System::Call 'kernel32::OpenEventW(i 0x100000, i 0, w "Local\FarinaBookPanel05") p.r2'
   ${If} $0 != 0
+  ${OrIf} $2 != 0
   ${OrIf} $1 != 0
     MessageBox MB_OK "$(CloseFirst)" /SD IDOK
     Abort
@@ -89,18 +94,25 @@ Function .onInit
   ${Else}
     !insertmacro MUI_LANGDLL_DISPLAY
   ${EndIf}
+  ReadRegStr $3 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
   ${IfNot} ${RunningX64}
+  ${OrIf} $3 < 22000
   ${OrIfNot} ${AtLeastWin10}
     MessageBox MB_OK "$(Required)" /SD IDOK
     Abort
   ${EndIf}
+  IfFileExists "$INSTDIR\isolated-test.flag" initdone
   !insertmacro CheckRunning
+  initdone:
 FunctionEnd
 Function un.onInit
   !insertmacro RecallLanguage
+  IfFileExists "$INSTDIR\isolated-test.flag" initdone
   !insertmacro CheckRunning
+  initdone:
 FunctionEnd
-Section
+Section "FarinaBook + HaloDeck" Main
+  SectionIn RO
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File /r "${STAGE}\files\*"
@@ -117,24 +129,30 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   Delete "$INSTDIR\Hardware\ready.txt"
   IfFileExists "$INSTDIR\isolated-test.flag" done
-  CreateDirectory "$SMPROGRAMS\HaloDeck"
-  CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Desktop.lnk" "$INSTDIR\HaloDeck.exe" "--installed --desktop"
-  CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Touch Bar.lnk" "$INSTDIR\HaloDeck.exe" "--prepare"
-  Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Enable.lnk"
-  Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Remove.lnk"
-  Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Attiva.lnk"
-  Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Rimuovi.lnk"
-  CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Fn - $(FnOn).lnk" "$INSTDIR\FnSetup.exe" "--enable"
-  CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Fn - $(FnOff).lnk" "$INSTDIR\FnSetup.exe" "--remove"
-  WriteRegStr HKCU "${KEY}" "DisplayName" "HaloDeck"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.3"
-  WriteRegStr HKCU "${KEY}" "Publisher" "HaloDeck contributors"
+  CreateDirectory "$SMPROGRAMS\FarinaBook"
+  CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Desktop.lnk" "$INSTDIR\HaloDeck.exe" "--installed --desktop"
+  CreateShortcut "$SMPROGRAMS\FarinaBook\FarinaBook.lnk" "$INSTDIR\FarinaBook.exe"
+  Delete "$SMSTARTUP\FarinaBook Suite.lnk"
+  Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Enable.lnk"
+  Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Remove.lnk"
+  Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Attiva.lnk"
+  Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Rimuovi.lnk"
+  CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Fn - $(FnOn).lnk" "$INSTDIR\FnSetup.exe" "--enable"
+  CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Fn - $(FnOff).lnk" "$INSTDIR\FnSetup.exe" "--remove"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "FarinaBook"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.8.0"
+  WriteRegStr HKCU "${KEY}" "Publisher" "FarinaBook contributors"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\HaloDeck.exe"
+  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\FarinaBook.exe"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
   done:
+SectionEnd
+Section "$(Auto)" Startup
+  IfFileExists "$INSTDIR\isolated-test.flag" noStartup
+  CreateShortcut "$SMSTARTUP\FarinaBook Suite.lnk" "$INSTDIR\FarinaBook.exe" "--tray"
+  noStartup:
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
@@ -142,18 +160,20 @@ Section "Uninstall"
   ${If} $0 == $INSTDIR
     IfFileExists "$PROGRAMFILES64\HaloDeckFn\HaloDeckFn.exe" 0 skipFn
     IfSilent skipFn
+    IfFileExists "$INSTDIR\isolated-test.flag" skipFn
     ExecWait '"$INSTDIR\FnSetup.exe" --remove' $1
     ${If} $1 != 0
       Abort
     ${EndIf}
     skipFn:
-    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Desktop.lnk"
-    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Touch Bar.lnk"
-    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Enable.lnk"
-    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Remove.lnk"
-    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Attiva.lnk"
-    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Rimuovi.lnk"
-    RMDir "$SMPROGRAMS\HaloDeck"
+    Delete "$SMPROGRAMS\FarinaBook\HaloDeck Desktop.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\FarinaBook.lnk"
+    Delete "$SMSTARTUP\FarinaBook Suite.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Enable.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Remove.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Attiva.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Rimuovi.lnk"
+    RMDir "$SMPROGRAMS\FarinaBook"
     DeleteRegKey HKCU "${KEY}"
   ${EndIf}
   Delete "$INSTDIR\language.txt"

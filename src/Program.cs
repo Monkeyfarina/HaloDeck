@@ -4,22 +4,32 @@ using System.Drawing.Drawing2D;
 using System.Collections.Concurrent;
 using WindowsTouchBar.Device;
 using WindowsTouchBar.Events;
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("FarinaBook")]
 class HaloDeck
 {
     [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint flags, UIntPtr info);
     [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
-    static void Log(string s) => File.WriteAllText("status.txt", DateTime.Now + " " + s);
-    [STAThread]
-    static int Main(string[] args)
+    static void Log(string s)
     {
-        Directory.SetCurrentDirectory(AppContext.BaseDirectory);
-        if (args.Contains("--prepare") || args.Contains("--verify-build"))
-            return HardwareSetup.Run(args.Contains("--verify-build"));
-        if (args.Contains("--installed"))
+        try { File.WriteAllText("status.txt", DateTime.Now + " " + s); }
+        catch (IOException) { /* A status reader must not interrupt rendering. */ }
+    }
+    [STAThread]
+    static int Main(string[] args) => Run(args, CancellationToken.None);
+    internal static int Run(string[] args, CancellationToken stop)
+    {
+        bool embedded = stop.CanBeCanceled;
+        if (!embedded)
         {
-            string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
-            Directory.CreateDirectory(data);
-            Directory.SetCurrentDirectory(data);
+            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+            if (args.Contains("--prepare") || args.Contains("--verify-build"))
+                return HardwareSetup.Run(args.Contains("--verify-build"));
+            if (args.Contains("--installed"))
+            {
+                string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
+                Directory.CreateDirectory(data);
+                Directory.SetCurrentDirectory(data);
+            }
         }
         if (args.Contains("--check-picker"))
         {
@@ -37,7 +47,7 @@ class HaloDeck
             desktop = false;
         bool enablePreview = args.Contains("--browser-preview");
         using var unique = new Mutex(true, "Local" + (char)92 + (test ? "HaloDeckCheck" : "HaloDeckPanel"), out var first);
-        if (!first && !test)
+        if (!first && !test && !embedded)
             MessageBox.Show(UiLanguage.T("HaloDeck è già in esecuzione. Chiudi la barra attiva prima di cambiare modalità.", "HaloDeck is already running. Close it before switching modes."), "HaloDeck");
         if (!first)
             return 2;
@@ -46,7 +56,7 @@ class HaloDeck
             Log("Opening");
             var q = new ConcurrentQueue<TouchEventArgs>();
             using var dev = test || desktop ? null : new PanelSession(q);
-            using var tray = !test && !desktop ? new NotifyIcon { Icon = SystemIcons.Application, Text = "HaloDeck", Visible = true, ContextMenuStrip = new ContextMenuStrip() } : null;
+            using var tray = !embedded && !test && !desktop ? new NotifyIcon { Icon = SystemIcons.Application, Text = "HaloDeck", Visible = true, ContextMenuStrip = new ContextMenuStrip() } : null;
             bool quitting = false;
             if (tray != null)
                 tray.ContextMenuStrip!.Items.Add(UiLanguage.T("Esci", "Quit"), null, (_, _) => quitting = true);
@@ -101,7 +111,7 @@ class HaloDeck
                 sound.Level = .42f;
             var player = new Player();
             if (!test)
-                _ = Task.Run(player.Watch);
+                _ = Task.Run(() => player.Watch(stop));
             int back = 0, drag = 0;
             long timeout = 0, hold = 0;
             double brightnessPreview = 0;
@@ -127,7 +137,7 @@ class HaloDeck
                     throw new Exception("Slider");
             }
             GetSystemTimes(out long i, out long k, out long u);
-            for (int frame = 0; !File.Exists("stop.flag"); frame++)
+            for (int frame = 0; !stop.IsCancellationRequested && (embedded || !File.Exists("stop.flag")); frame++)
             {
                 if (tray != null)
                 {
@@ -813,7 +823,7 @@ class HaloDeck
             Log("Stopped");
             return 0;
         }
-        catch (Exception e) { Log(e.ToString()); if (!test && !args.Contains("--smoke-desktop")) MessageBox.Show(e.Message, "HaloDeck"); return 1; }
+        catch (Exception e) { Log(e.ToString()); if (!embedded && !test && !args.Contains("--smoke-desktop")) MessageBox.Show(e.Message, "HaloDeck"); return 1; }
     }
     static void Press(int key)
     {

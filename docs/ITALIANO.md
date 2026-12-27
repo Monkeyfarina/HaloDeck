@@ -1,27 +1,25 @@
-<p align="center">
-  <img src="cover.png" width="100%" alt="HaloDeck — Touch Bar per Windows">
-</p>
+# FarinaBook per Windows 11
 
-<h3 align="center">La Touch Bar del tuo MacBook Pro, anche su Windows.</h3>
+[Scarica FarinaBook-Setup.exe](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.8.0/FarinaBook-Setup.exe) · [Note e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.8.0) · [English](../README.md)
 
-<p align="center">
-  <a href="../README.md">English</a> &nbsp; · &nbsp;
-  <a href="#prova-halodeck">Prova HaloDeck</a> &nbsp; · &nbsp;
-  <a href="HARDWARE.md">Configurazione hardware</a> &nbsp; · &nbsp;
-  <a href="../LICENSE">Licenza MIT</a>
-</p>
+Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La versione 0.8.0 è una beta per Windows 11 x64 e non ha una firma digitale.
 
-Con HaloDeck puoi aprire le tue app, spostarti in un video e regolare la luce dei tasti dalla Touch Bar del MacBook Pro Intel con Windows e Boot Camp. Quando scorri tra i preferiti, i comandi della musica e del volume restano al loro posto.
+1. Scegli **Italiano** e decidi se avviare FarinaBook all’accesso.
+2. Avvia **FarinaBook** da Start. Premi **Win+A** o fai clic sull’area del volume. La colonna si apre accanto alle impostazioni rapide. Per chiuderla basta chiudere il pannello Windows.
+3. Apri **Trackpad** per regolare i gesti. Uno scorrimento orizzontale lungo con due dita invia Indietro o Avanti alle app compatibili. I browser con gesti nativi sono esclusi.
+4. In **HaloDeck** scegli **Anteprima** per provare la barra sullo schermo. Per usare la Touch Bar fisica chiudi prima l’anteprima e gli altri gestori della barra.
 
-## [Scarica HaloDeck per Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.3/HaloDeck-Setup.exe)
+## Touch Bar e Fn
 
-**Beta 0.1.3** · [Note di versione e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.3)
+Su un Mac già [predisposto con USB/IP](HARDWARE.md), apri **Win+A → HaloDeck → Configura**. Conferma la compilazione sul PC. Servono Internet e circa 2 GB liberi. L’installer non modifica i driver Apple. Dopo un aggiornamento ripeti la configurazione hardware.
 
-1. Apri **HaloDeck-Setup.exe** e scegli **Italiano** o **English**, poi premi **Installa**. Per cambiare lingua riesegui il programma di installazione. I preferiti rimangono salvati. Windows potrebbe avvisarti che questa beta non ha una firma digitale.
-2. Apri **HaloDeck Desktop** per usare la barra sullo schermo. Trascina le icone con il mouse. Al posto della luminosità della tastiera trovi **Fn**.
-3. Se hai già [configurato la Touch Bar con USB/IP](HARDWARE.md), chiudi Desktop e gli altri gestori della barra. Apri **HaloDeck Touch Bar** dal menu Start. Al primo avvio servono Internet e circa 2 GB di spazio per compilare il supporto hardware sul PC.
+Il tasto fisico Fn richiede **HaloDeck Fn - Attiva** nel menu Start e la conferma di amministratore. Il componente è facoltativo e separato. Per disattivarlo scegli **HaloDeck Fn - Rimuovi**. La suite funziona anche senza Fn. Fotocamera, retroilluminazione e gesti dipendono dall’hardware e dai driver disponibili.
 
-Il programma non cambia i driver Apple. Per uscire dalla modalità fisica usa il menu dell’icona nell’area di notifica. Per disinstallare chiudi HaloDeck e apri **Impostazioni → App → App installate**. I preferiti rimangono in `%LOCALAPPDATA%\HaloDeck\Data`.
+## Aggiornamento e rimozione
+
+Se usi HaloDeck 0.1.3, chiudilo e disattiva eventuali avvii automatici personalizzati. I preferiti restano in `%LOCALAPPDATA%\HaloDeck\Data`. Non pubblicare questa cartella perché può contenere percorsi personali.
+
+Per uscire apri **Win+A → ingranaggio → Esci da FarinaBook**. Per rimuovere la suite usa App installate in Windows. La rimozione non ripristina i driver Apple.
 
 ## Un giro sulla Touch Bar
 

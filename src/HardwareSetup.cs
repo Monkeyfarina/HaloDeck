@@ -41,10 +41,9 @@ static class HardwareSetup
                 Process.Start(new ProcessStartInfo(Guide) { UseShellExecute = true });
             return 2;
         }
-        string exe = Path.Combine(Target, "HaloDeck.exe");
+        string exe = Path.Combine(Target, "FarinaBook.exe");
         if (!check && File.Exists(exe) && File.Exists(Path.Combine(Target, "ready.txt")))
         {
-            Process.Start(exe, "--installed");
             return 0;
         }
         if (!check && MessageBox.Show(T("Il PC compilerà il supporto fisico da sorgenti esterni. Servono Internet e circa 2 GB liberi. Verranno scaricati SDK Microsoft, pacchetti NuGet e sette sorgenti GitHub. I driver restano invariati. Chiudi prima gli altri gestori della barra. Continuare?",
@@ -60,8 +59,7 @@ static class HardwareSetup
             try
             {
                 await Build(new Progress<string>(s => status.Text = s), check);
-                if (!check)
-                    Process.Start(exe, "--installed");
+
                 result = 0;
             }
             catch (Exception e)
@@ -121,6 +119,10 @@ static class HardwareSetup
                 if (Path.GetExtension(file) is ".cs" or ".csproj" or ".ico")
                     File.Copy(file, Path.Combine(src, Path.GetFileName(file)));
             }
+            var suite = Directory.CreateDirectory(Path.Combine(dir,"suite")).FullName;
+            foreach (var file in Directory.GetFiles(Path.Combine(Root,"Source","suite")))
+                if (Path.GetExtension(file) is ".cs" or ".csproj")
+                    File.Copy(file,Path.Combine(suite,Path.GetFileName(file)));
             progress.Report(T("1/4  Verifica dei sorgenti hardware", "1/4  Checking hardware sources"));
             foreach (string line in File.ReadAllLines(Path.Combine(Root, "Source", "upstream.txt")))
             {
@@ -145,11 +147,12 @@ static class HardwareSetup
             await Task.Run(() => ZipFile.ExtractToDirectory(zip, sdk));
             progress.Report(T("3/4  Compilazione di HaloDeck", "3/4  Building HaloDeck"));
             string build = Path.Combine(dir, "publish");
-            await Execute(Path.Combine(sdk, "dotnet.exe"), dir, "publish", Path.Combine(src, "HaloDeck.csproj"), "-r", "win-x64", "-c", "Release", "--self-contained", "true", "--source", "https://api.nuget.org/v3/index.json", "-p:TouchBarRoot=" + ext, "-p:UseSharedCompilation=false", "--disable-build-servers", "-o", build);
+            await Execute(Path.Combine(sdk, "dotnet.exe"), dir, "publish", Path.Combine(suite, "FarinaBook.csproj"), "-r", "win-x64", "-c", "Release", "--self-contained", "true", "--source", "https://api.nuget.org/v3/index.json", "-p:TouchBarRoot=" + ext, "-p:UseSharedCompilation=false", "--disable-build-servers", "-o", build);
             progress.Report(T("4/4  Prova senza accesso USB", "4/4  Testing without USB access"));
             await Execute(Path.Combine(build, "HaloDeck.exe"), dir, "--test");
             if (!File.ReadAllText(Path.Combine(build, "status.txt")).Contains("Offline OK"))
                 throw new InvalidDataException();
+            await Execute(Path.Combine(build, "FarinaBook.exe"),dir,"--test-swipe");
             if (check)
                 return;
             Directory.CreateDirectory(Target);
@@ -162,7 +165,7 @@ static class HardwareSetup
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 File.Copy(file, dest, true);
             }
-            File.WriteAllText(Path.Combine(Target, "ready.txt"), "0.1.3");
+            File.WriteAllText(Path.Combine(Target, "ready.txt"), "0.8.0");
         }
         finally { try { temp.Delete(true); } catch (IOException) { } }
     }
