@@ -9,7 +9,7 @@ if($LASTEXITCODE){throw "Publish failed"}
 $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /target:winexe /platform:x64 /optimize "/out:$stage\HaloDeckFn.exe" "$PSScriptRoot\FnBridge.cs"
 if($LASTEXITCODE){throw "Fn bridge build failed"}
-& $csc /nologo /target:winexe /platform:x64 /optimize "/resource:$stage\HaloDeckFn.exe,Bridge" "/win32icon:$root\src\HaloDeck.ico" "/out:$payload\FnSetup.exe" "$PSScriptRoot\FnSetup.cs"
+& $csc /nologo /target:winexe /platform:x64 /optimize "/resource:$stage\HaloDeckFn.exe,Bridge" "/win32icon:$root\src\HaloDeck.ico" "/out:$payload\FnSetup.exe" "$PSScriptRoot\FnSetup.cs" "$root\src\UiLanguage.cs"
 if($LASTEXITCODE){throw "Fn setup build failed"}
 if((Start-Process "$payload\FnSetup.exe" -ArgumentList '--check' -Wait -PassThru -WindowStyle Hidden).ExitCode){throw "Fn payload failed"}
 

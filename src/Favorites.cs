@@ -125,7 +125,7 @@ sealed class Favorites
             catch (InvalidOperationException) { }
             return;
         }
-        Sta(() => { try { Note = "Sul PC"; SelectApps(); Note = ""; } catch (Exception e) { Note = "Errore"; File.WriteAllText("picker-error.log", e.ToString()); } finally { picker = null; Interlocked.Exchange(ref opened, 0); } });
+        Sta(() => { try { Note = UiLanguage.T("Sul PC", "On PC"); SelectApps(); Note = ""; } catch (Exception e) { Note = UiLanguage.T("Errore", "Error"); File.WriteAllText("picker-error.log", e.ToString()); } finally { picker = null; Interlocked.Exchange(ref opened, 0); } });
     }
     public static void Sta(Action action)
     {
@@ -169,9 +169,9 @@ sealed class Favorites
                             return;
                         }
                     }
-                    Note = "Assente";
+                    Note = UiLanguage.T("Assente", "Missing");
                 }
-                catch { Note = "Errore"; }
+                catch { Note = UiLanguage.T("Errore", "Error"); }
             });
             return;
         }
@@ -179,12 +179,12 @@ sealed class Favorites
     }
     public void SelectApps(bool test = false)
     {
-        using var form = new Form { Text = "HaloDeck  •  App preferite", StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(540, 600), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, Font = new Font("Segoe UI", 11), AutoScaleMode = AutoScaleMode.Dpi };
-        var search = new TextBox { PlaceholderText = "Cerca tra le app di Windows", Bounds = new Rectangle(18, 18, 504, 34) };
+        using var form = new Form { Text = UiLanguage.T("HaloDeck  •  App preferite", "HaloDeck  •  Favorite apps"), StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(540, 600), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, Font = new Font("Segoe UI", 11), AutoScaleMode = AutoScaleMode.Dpi };
+        var search = new TextBox { PlaceholderText = UiLanguage.T("Cerca tra le app di Windows", "Search Windows apps"), Bounds = new Rectangle(18, 18, 504, 34) };
         var list = new ListBox { Bounds = new Rectangle(18, 64, 504, 450), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 43, IntegralHeight = false };
         var label = new Label { Bounds = new Rectangle(18, 520, 510, 30) };
-        var done = new Button { Text = "Salva", Bounds = new Rectangle(392, 555, 130, 36) };
-        var cancel = new Button { Text = "Annulla", Bounds = new Rectangle(250, 555, 130, 36), DialogResult = DialogResult.Cancel };
+        var done = new Button { Text = UiLanguage.T("Salva", "Save"), Bounds = new Rectangle(392, 555, 130, 36) };
+        var cancel = new Button { Text = UiLanguage.T("Annulla", "Cancel"), Bounds = new Rectangle(250, 555, 130, 36), DialogResult = DialogResult.Cancel };
         form.Controls.AddRange([search, list, label, done, cancel]);
         form.CancelButton = cancel;
         var chosen = Tiles.Select(t => t.App).ToList();
@@ -197,7 +197,7 @@ sealed class Favorites
             foreach (var a in all.Where(x => x.Name.Contains(search.Text, StringComparison.CurrentCultureIgnoreCase)))
                 list.Items.Add(a);
             list.EndUpdate();
-            label.Text = $"{chosen.Count}/9   ·   Seleziona le app in ordine. Un altro clic le rimuove.";
+            label.Text = $"{chosen.Count}/9   ·   " + UiLanguage.T("Seleziona le app in ordine. Un altro clic le rimuove.", "Select apps in order. Click again to remove.");
         }
         list.DrawItem += (_, e) =>
         {
@@ -220,12 +220,12 @@ sealed class Favorites
             {
                 if (chosen.Count == 9)
                 {
-                    label.Text = "Hai già 9 app. Togli una preferita per fare spazio.";
+                    label.Text = UiLanguage.T("Hai già 9 app. Togli una preferita per fare spazio.", "All 9 slots are full. Remove a favorite to add another.");
                     return;
                 }
                 chosen.Add(a);
             }
-            label.Text = $"{chosen.Count}/9   ·   Salva per aggiornare la Touch Bar.";
+            label.Text = $"{chosen.Count}/9   ·   " + UiLanguage.T("Salva per aggiornare la Touch Bar.", "Save to update your Touch Bar.");
             list.Invalidate();
         }
         list.MouseUp += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(list.IndexFromPoint(e.Location)); };
@@ -241,10 +241,10 @@ sealed class Favorites
                 Tiles = updated;
                 form.Close();
             }
-            catch { label.Text = "Salvataggio non riuscito. Riprova."; }
+            catch { label.Text = UiLanguage.T("Salvataggio non riuscito. Riprova.", "Could not save your favorites. Try again."); }
         };
         picker = form;
-        label.Text = "Caricamento delle applicazioni…";
+        label.Text = UiLanguage.T("Caricamento delle applicazioni…", "Loading apps…");
         form.Shown += (_, _) =>
         {
             Reveal(form);

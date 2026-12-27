@@ -11,3 +11,5 @@ The build produces HaloDeck-Setup.exe and its SHA-256 file. The package includes
 The physical mode helper uses the paths and hashes in upstream.txt. Check the upstream project revision in HardwareSetup.cs before making changes. Never package a locally combined hardware build as part of the MIT installer.
 
 For isolated testing, create an empty test directory with an isolated-test.flag file. Run the installer with /S and /D= followed by the absolute path as the last argument. The marker suppresses Start links and uninstall registration. In that copy, test HaloDeck.exe with --test, --desktop --smoke-desktop and --verify-build separately. The last test needs network access and validates a local hardware build without opening the USB device. Run Uninstall.exe /S from that test folder. Only files on the removal list are deleted.
+
+Interactive setup asks for English or Italian. For silent installations pass `/S /LANG=en` or `/S /LANG=it` before `/D=`. If omitted, the previous choice or Windows default applies. The installer stores the two-letter code in `language.txt` next to HaloDeck.exe.

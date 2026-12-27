@@ -12,7 +12,7 @@ static class HardwareSetup
     static readonly string Root = AppContext.BaseDirectory;
     static readonly string Target = Path.Combine(Root, "Hardware");
     static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(15) };
-    static readonly bool Italian = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it";
+    static readonly bool Italian = UiLanguage.Italian;
     static string T(string it, string en) => Italian ? it : en;
 
     static bool Prepared()
@@ -162,7 +162,7 @@ static class HardwareSetup
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 File.Copy(file, dest, true);
             }
-            File.WriteAllText(Path.Combine(Target, "ready.txt"), "0.1.2");
+            File.WriteAllText(Path.Combine(Target, "ready.txt"), "0.1.3");
         }
         finally { try { temp.Delete(true); } catch (IOException) { } }
     }

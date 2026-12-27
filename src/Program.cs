@@ -38,7 +38,7 @@ class HaloDeck
         bool enablePreview = args.Contains("--browser-preview");
         using var unique = new Mutex(true, "Local" + (char)92 + (test ? "HaloDeckCheck" : "HaloDeckPanel"), out var first);
         if (!first && !test)
-            MessageBox.Show("HaloDeck è già in esecuzione. Chiudi la barra attiva prima di cambiare modalità.\nHaloDeck is already running. Close it before switching modes.", "HaloDeck");
+            MessageBox.Show(UiLanguage.T("HaloDeck è già in esecuzione. Chiudi la barra attiva prima di cambiare modalità.", "HaloDeck is already running. Close it before switching modes."), "HaloDeck");
         if (!first)
             return 2;
         try
@@ -49,7 +49,7 @@ class HaloDeck
             using var tray = !test && !desktop ? new NotifyIcon { Icon = SystemIcons.Application, Text = "HaloDeck", Visible = true, ContextMenuStrip = new ContextMenuStrip() } : null;
             bool quitting = false;
             if (tray != null)
-                tray.ContextMenuStrip!.Items.Add("Esci / Quit", null, (_, _) => quitting = true);
+                tray.ContextMenuStrip!.Items.Add(UiLanguage.T("Esci", "Quit"), null, (_, _) => quitting = true);
             int w = dev?.Width ?? 2008, h = dev?.Height ?? 60;
             if (w < 1800 || h != 60)
                 throw new Exception("Unexpected dimensions");
@@ -523,11 +523,11 @@ class HaloDeck
                     string volume = sound.Level < 0 ? "—" : Math.Round(sound.Level * 100) + "%";
                     if (page == 4)
                     {
-                        Key(0, 1, "‹  Indietro", 0);
-                        Key(1, 1, sound.Muted ? "Riattiva" : "Muto", 1);
+                        Key(0, 1, UiLanguage.T("‹  Indietro", "‹  Back"), 0);
+                        Key(1, 1, sound.Muted ? UiLanguage.T("Riattiva", "Unmute") : UiLanguage.T("Muto", "Mute"), 1);
                         Slider(2, 10, sound.Level, sound.Level >= 0);
                         Key(10, 1, volume, 1);
-                        Key(11, 1, "Fine", 0);
+                        Key(11, 1, UiLanguage.T("Fine", "Done"), 0);
                     }
                     else if (page == 5)
                     {
@@ -561,28 +561,28 @@ class HaloDeck
                             }
                         }
                         if (player.Rejected > tick || !track.Seek)
-                            Key(10, 1, player.Rejected > tick ? "Negato" : "Solo lettura", 2);
+                            Key(10, 1, player.Rejected > tick ? UiLanguage.T("Negato", "Denied") : UiLanguage.T("Solo lettura", "Read only"), 2);
                         else
                             Key(10, 1, "+15 s", 1);
-                        Key(11, 1, sound.Muted ? "Muto" : "Vol  " + volume, 0);
+                        Key(11, 1, sound.Muted ? UiLanguage.T("Muto", "Mute") : "Vol  " + volume, 0);
                     }
                     else
-                        if(page==9){Key(0,1,"‹  Home",1);Key(1,1,"−",1);if(display.Error)Key(2,7,"Luminosità schermo non disponibile",2);else Slider(2,9,Math.Max(0,display.Level)/100.0,display.Level>=0);Key(9,1,display.Level<0?"—":display.Level+"%",0);Key(10,1,"+",1);Key(11,1,"Fine",0);}
+                        if(page==9){Key(0,1,"‹  Home",1);Key(1,1,"−",1);if(display.Error)Key(2,7,UiLanguage.T("Luminosità schermo non disponibile", "Display brightness unavailable"),2);else Slider(2,9,Math.Max(0,display.Level)/100.0,display.Level>=0);Key(9,1,display.Level<0?"—":display.Level+"%",0);Key(10,1,"+",1);Key(11,1,UiLanguage.T("Fine", "Done"),0);}
  else if(page==8){Key(0, 1, "‹  Home", 1);
                             Key(1, 1, "−", 1);
                             Slider(2, 9, drag == 3 ? brightnessPreview : Math.Max(0, light.Level) / 100.0, true);
                             Key(9, 1, light.Error ? "—" : (drag == 3 ? Math.Round(brightnessPreview * 100) : light.Level) + "%", 0);
                             Key(10, 1, "+", 1);
-                            Key(11, 1, "Fine", 0);
+                            Key(11, 1, UiLanguage.T("Fine", "Done"), 0);
                         }
                         else if (page == 7)
                         {
                             Key(0, 1, "‹  Home", 1);
-                            Key(1, 2, "Preferiti", 1);
-                            Key(3, 2, "Riproduzione", 1);
-                            Key(5, 2, "Sistema", 1);
+                            Key(1, 2, UiLanguage.T("Preferiti", "Favorites"), 1);
+                            Key(3, 2, UiLanguage.T("Riproduzione", "Playback"), 1);
+                            Key(5, 2, UiLanguage.T("Sistema", "System"), 1);
                             Key(7, 2, "F1 – F12", 1);
-                            Key(9, 3, "Tema   ·   " + new[] { "Oceano", "Salvia", "Sabbia" }[theme], 0);
+                            Key(9, 3, UiLanguage.T("Tema   ·   ", "Theme   ·   ") + new[] { UiLanguage.T("Oceano", "Ocean"), UiLanguage.T("Salvia", "Sage"), UiLanguage.T("Sabbia", "Sand") }[theme], 0);
                         }
                         else if (page == 0)
                         {
@@ -628,7 +628,7 @@ class HaloDeck
                                     if (tiles.Length == 0 && j == 2)
                                     {
                                         using var accent = new SolidBrush(C(0));
-                                        g.DrawString(fav.Note != "" ? fav.Note : "+   Aggiungi preferiti", font, accent, 0, 0, fmt);
+                                        g.DrawString(fav.Note != "" ? fav.Note : UiLanguage.T("+   Aggiungi preferiti", "+   Add favorites"), font, accent, 0, 0, fmt);
                                     }
                                 }
                                 else if (j == 4 || j == 6)
@@ -707,8 +707,8 @@ class HaloDeck
                                     g.DrawImageUnscaled(tiles[j].Image, (int)((j + 1.5) * w / 12) - 24, 5);
                                 }
                                 if (tiles.Length == 0)
-                                    Key(1, 9, "Scegli le app da mostrare sulla Touch Bar", 2);
-                                Key(10, 2, fav.Note != "" ? fav.Note : tiles.Length == 0 ? "+   Aggiungi app" : "+   Modifica", 0);
+                                    Key(1, 9, UiLanguage.T("Scegli le app da mostrare sulla Touch Bar", "Choose apps for your Touch Bar"), 2);
+                                Key(10, 2, fav.Note != "" ? fav.Note : tiles.Length == 0 ? UiLanguage.T("+   Aggiungi app", "+   Add apps") : UiLanguage.T("+   Modifica", "+   Edit"), 0);
                             }
                             else if (page == 3)
                             {
@@ -742,8 +742,8 @@ class HaloDeck
                                     Key(8, 1, "▶|", 1);
                                 }
                                 Key(9, 1, "VIDEO", 2);
-                                Key(10, 1, sound.Muted ? "Muto" : "Vol  " + volume, 0);
-                                Key(11, 1, "TEMA", 0);
+                                Key(10, 1, sound.Muted ? UiLanguage.T("Muto", "Mute") : "Vol  " + volume, 0);
+                                Key(11, 1, UiLanguage.T("TEMA", "THEME"), 0);
                             }
                     using var line = new LinearGradientBrush(new Point(0, 0), new Point(w, 0), C(0), C(2));
                 }
@@ -801,7 +801,7 @@ class HaloDeck
                             page = 0;
                         if (page != 0)
                             throw new Exception("Home");
-                        Log($"Offline OK cam={privacy.Cam} mic={privacy.Mic} light={light.Level} icons={fav.Tiles.Length} volume={sound.Level} media={player.Available}");
+                        Log($"Offline OK lang={(UiLanguage.Italian ? "it" : "en")} cam={privacy.Cam} mic={privacy.Mic} light={light.Level} icons={fav.Tiles.Length} volume={sound.Level} media={player.Available}");
                         return 0;
                     }
                     continue;
