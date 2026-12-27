@@ -1,0 +1,13 @@
+# Build HaloDeck Setup
+
+Use Windows x64 with PowerShell 7, .NET SDK 10.0.405 and NSIS 3.13. The compiler used for 0.1.0 was the [Windows build in the NSIS bundle](https://github.com/electron-userland/electron-builder-binaries/releases/tag/nsis%402.0.4) from electron-builder-binaries. Set NSISDIR to the extracted windows directory. From the repository root run
+
+```powershell
+./setup/Build.ps1 -Out "$PWD/bin/release" -Compiler "$env:NSISDIR\makensis.exe"
+```
+
+The build produces HaloDeck-Setup.exe and its SHA-256 file. Only the desktop build is packaged. The regular user installation writes to %LOCALAPPDATA%\Programs\HaloDeck and adds two Start shortcuts. No admin rights, automatic login task, USB driver changes or firewall changes are required by the installer.
+
+The physical mode helper uses the paths and hashes in upstream.txt. Check the upstream project revision in HardwareSetup.cs before making changes. Never package a locally combined hardware build as part of the MIT installer.
+
+For isolated testing, create an empty test directory with an isolated-test.flag file. Run the installer with /S and /D= followed by the absolute path as the last argument. The marker suppresses Start links and uninstall registration. In that copy, test HaloDeck.exe with --test, --desktop --smoke-desktop and --verify-build separately. The last test needs network access and validates a local hardware build without opening the USB device. Run Uninstall.exe /S from that test folder. Only files on the removal list are deleted.

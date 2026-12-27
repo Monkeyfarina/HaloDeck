@@ -1,0 +1,169 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using Microsoft.Win32;
+
+static class HardwareSetup
+{
+    const string Guide = "https://github.com/Monkeyfarina/HaloDeck/blob/main/docs/HARDWARE.md";
+    const string Upstream = "https://raw.githubusercontent.com/LOVEgithub12/touchbar/24a0037d7a8c1cdbfd352f9f02efc8806a393df3/WindowsTouchBar-master/WindowsTouchBar/";
+    const string Sdk = "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-win-x64.zip";
+    const string Digest = "0F6F74B00A3A610520F722AE54EF00FDD5039DF797EAE23F42ED705A0D7D156759CA4AEDBF888F5039D60D75E9A547E330E03E3F73A567A06C519FB09237C282";
+    static readonly string Root = AppContext.BaseDirectory;
+    static readonly string Target = Path.Combine(Root, "Hardware");
+    static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(15) };
+    static readonly bool Italian = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it";
+    static string T(string it, string en) => Italian ? it : en;
+
+    static bool Prepared()
+    {
+        using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB\VID_05AC&PID_8302");
+        if (root == null)
+            return false;
+        foreach (var name in root.GetSubKeyNames())
+        {
+            using var key = root.OpenSubKey(name);
+            if (string.Equals(key?.GetValue("Service") as string, "VBoxUSB", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    public static int Run(bool check)
+    {
+        using var mutex = new Mutex(true, @"Local\HaloDeckHardwareSetup", out var first);
+        if (!first)
+            return 2;
+        if (!check && !Prepared())
+        {
+            if (MessageBox.Show(T("La Touch Bar richiede una configurazione USB/IP separata. Il driver Apple non è stato modificato. Puoi usare HaloDeck Desktop dal menu Start. Aprire la guida?",
+                "This Touch Bar needs separate USB/IP setup. The Apple driver was left unchanged. HaloDeck Desktop is available in Start. Open the guide?"), "HaloDeck", MessageBoxButtons.YesNo) == DialogResult.Yes)
+                Process.Start(new ProcessStartInfo(Guide) { UseShellExecute = true });
+            return 2;
+        }
+        string exe = Path.Combine(Target, "HaloDeck.exe");
+        if (!check && File.Exists(exe) && File.Exists(Path.Combine(Target, "ready.txt")))
+        {
+            Process.Start(exe, "--installed");
+            return 0;
+        }
+        if (!check && MessageBox.Show(T("Il PC compilerà il supporto fisico da sorgenti esterni. Servono Internet e circa 2 GB liberi. Verranno scaricati SDK Microsoft, pacchetti NuGet e sette sorgenti GitHub. I driver restano invariati. Chiudi prima gli altri gestori della barra. Continuare?",
+            "Build hardware support locally? This downloads the Microsoft SDK, NuGet packages and seven GitHub source files. Allow 2 GB free space. Drivers are unchanged. Close other Touch Bar apps first."), "HaloDeck", MessageBoxButtons.OKCancel) != DialogResult.OK)
+            return 2;
+        using var ui = new Form { Text = "HaloDeck   /   Touch Bar", ClientSize = new Size(500, 120), StartPosition = FormStartPosition.CenterScreen, ControlBox = false, Font = new Font("Segoe UI", 11) };
+        var status = new Label { Bounds = new Rectangle(22, 16, 462, 46) };
+        ui.Controls.Add(status);
+        ui.Controls.Add(new ProgressBar { Bounds = new Rectangle(22, 70, 452, 16), Style = ProgressBarStyle.Marquee });
+        int result = 1;
+        ui.Shown += async (_, _) =>
+        {
+            try
+            {
+                await Build(new Progress<string>(s => status.Text = s), check);
+                if (!check)
+                    Process.Start(exe, "--installed");
+                result = 0;
+            }
+            catch (Exception e)
+            {
+                try
+                {
+                    File.WriteAllText(Path.Combine(Root, "setup-error.txt"), e.ToString());
+                }
+                catch { }
+                if (!check)
+                    MessageBox.Show(e.Message, "HaloDeck");
+            }
+            finally { ui.Close(); }
+        };
+        Application.Run(ui);
+        return result;
+    }
+    static async Task Fetch(string url, string dest, string expected, bool sdk = false)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+        using (var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+        {
+            response.EnsureSuccessStatusCode();
+            await using var file = File.Create(dest);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+            await response.Content.CopyToAsync(file, timeout.Token);
+        }
+        await using var read = File.OpenRead(dest);
+        byte[] hash = sdk ? await SHA512.HashDataAsync(read) : await SHA256.HashDataAsync(read);
+        if (!Convert.ToHexString(hash).Equals(expected, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Checksum mismatch: " + Path.GetFileName(dest));
+    }
+    static async Task Execute(string exe, string dir, params string[] args)
+    {
+        var info = new ProcessStartInfo(exe) { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+        info.Environment["DOTNET_CLI_HOME"] = dir;
+        info.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        info.Environment["NUGET_PACKAGES"] = Path.Combine(dir, "packages");
+        foreach (string arg in args)
+            info.ArgumentList.Add(arg);
+        using var p = Process.Start(info)!;
+        var stdout = p.StandardOutput.ReadToEndAsync();
+        var stderr = p.StandardError.ReadToEndAsync();
+        await p.WaitForExitAsync();
+        if (p.ExitCode != 0)
+            throw new IOException(T("Compilazione o verifica fallita. Vedi setup-error.txt.", "Build or check failed. See setup-error.txt."), new Exception(await stdout + await stderr));
+    }
+    static async Task Build(IProgress<string> progress, bool check)
+    {
+        var temp = Directory.CreateTempSubdirectory("HaloDeck-");
+        try
+        {
+            string dir = temp.FullName, ext = Path.Combine(dir, "upstream"), src = Path.Combine(dir, "src");
+            Directory.CreateDirectory(src);
+            foreach (string file in Directory.GetFiles(Path.Combine(Root, "Source")))
+            {
+                if (Path.GetExtension(file) is ".cs" or ".csproj" or ".ico")
+                    File.Copy(file, Path.Combine(src, Path.GetFileName(file)));
+            }
+            progress.Report(T("1/4  Verifica dei sorgenti hardware", "1/4  Checking hardware sources"));
+            foreach (string line in File.ReadAllLines(Path.Combine(Root, "Source", "upstream.txt")))
+            {
+                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length != 2 || parts[0].Contains("..") || Path.IsPathRooted(parts[0]))
+                    throw new InvalidDataException();
+                await Fetch(Upstream + parts[0], Path.Combine(ext, parts[0]), parts[1]);
+            }
+            progress.Report(T("2/4  Download e verifica di .NET 10 (304 MB)", "2/4  Downloading and verifying .NET 10 (304 MB)"));
+            string zip = Path.Combine(dir, "sdk.zip");
+            var cached = check ? Environment.GetEnvironmentVariable("HALODECK_TEST_SDK") : null;
+            if (cached != null)
+            {
+                using var file = File.OpenRead(cached);
+                if (Convert.ToHexString(await SHA512.HashDataAsync(file)) != Digest)
+                    throw new InvalidDataException();
+                zip = cached;
+            }
+            else
+                await Fetch(Sdk, zip, Digest, true);
+            string sdk = Path.Combine(dir, "sdk");
+            await Task.Run(() => ZipFile.ExtractToDirectory(zip, sdk));
+            progress.Report(T("3/4  Compilazione di HaloDeck", "3/4  Building HaloDeck"));
+            string build = Path.Combine(dir, "publish");
+            await Execute(Path.Combine(sdk, "dotnet.exe"), dir, "publish", Path.Combine(src, "HaloDeck.csproj"), "-r", "win-x64", "-c", "Release", "--self-contained", "true", "--source", "https://api.nuget.org/v3/index.json", "-p:TouchBarRoot=" + ext, "-p:UseSharedCompilation=false", "--disable-build-servers", "-o", build);
+            progress.Report(T("4/4  Prova senza accesso USB", "4/4  Testing without USB access"));
+            await Execute(Path.Combine(build, "HaloDeck.exe"), dir, "--test");
+            if (!File.ReadAllText(Path.Combine(build, "status.txt")).Contains("Offline OK"))
+                throw new InvalidDataException();
+            if (check)
+                return;
+            Directory.CreateDirectory(Target);
+            foreach (var file in Directory.GetFiles(build, "*", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(build, file);
+                if (Path.GetExtension(rel) is ".png" or ".txt" or ".pdb")
+                    continue;
+                var dest = Path.Combine(Target, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                File.Copy(file, dest, true);
+            }
+            File.WriteAllText(Path.Combine(Target, "ready.txt"), "0.1.0");
+        }
+        finally { try { temp.Delete(true); } catch (IOException) { } }
+    }
+}

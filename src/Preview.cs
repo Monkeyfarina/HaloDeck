@@ -6,7 +6,7 @@ namespace WindowsTouchBar.Events
     {
         TouchDown, TouchUp, TouchMove
     }
-    internal record TouchEventArgs(int X, TouchEventType TouchEventType);
+    internal record TouchEventArgs(int X, int Y, TouchEventType TouchEventType);
 }
 namespace WindowsTouchBar.Device
 {

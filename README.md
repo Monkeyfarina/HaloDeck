@@ -13,8 +13,16 @@
 
 HaloDeck brings app shortcuts, media playback and system controls to the Touch Bar on Intel MacBook Pro models running Windows through Boot Camp. Swipe through your apps with one finger while the playback and volume buttons stay in place.
 
-> [!NOTE]
-> **Developer preview** for Windows x64 and .NET 10. The interface is in Italian. The default build generates sample screens without changing your drivers. Physical hardware requires a separate build.
+## [Download HaloDeck for Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.0/HaloDeck-Setup.exe)
+
+**0.1.0 beta** · 39.3 MB · [Release notes and SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.0) · [Italian guide](docs/ITALIANO.md)
+
+1. Run **HaloDeck-Setup.exe** and select **Install**. This beta is unsigned. Windows may show a publisher warning.
+2. Open **HaloDeck Desktop** for a clickable on-screen bar. No SDK or drivers required. Drag with the mouse to scroll. **Fn** opens the function row.
+3. For a [prepared physical panel](docs/HARDWARE.md), close Desktop and choose **HaloDeck Touch Bar** from Start. Initial setup builds the hardware component locally and needs internet and about 2 GB of free space.
+
+> [!IMPORTANT]
+> The installer leaves Apple drivers unchanged. The physical panel requires separate USB/IP configuration. The app interface is in Italian.
 
 ## A tour of the Touch Bar
 
@@ -44,7 +52,7 @@ Open the chevron on Home and choose **F1 – F12**. The Home button stays on the
 
 ## Try the preview
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows. Open PowerShell in the [source folder](https://github.com/Monkeyfarina/HaloDeck/archive/refs/heads/main.zip) after extracting it.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows. Extract the [source ZIP](https://github.com/Monkeyfarina/HaloDeck/archive/refs/heads/main.zip) and open PowerShell in the folder containing `src`. See [Building the installer](setup/README.md) to reproduce the package.
 
 ```powershell
 dotnet publish src/HaloDeck.csproj -c Release -o bin/preview
@@ -52,7 +60,7 @@ dotnet bin/preview/HaloDeck.dll --test
 Get-Content bin/preview/status.txt
 ```
 
-Look for **Offline OK** in the status file. Open `bin/preview` to see the PNGs. The app exits after checking swipe gestures, slider limits and function-key mapping.
+Look for **Offline OK** in the status file. Open `bin/preview` to see the PNGs. In test mode the app exits after checking swipe gestures, slider limits and function-key mapping.
 
 | Want to… | Start here |
 | --- | --- |

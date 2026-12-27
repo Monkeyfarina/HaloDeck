@@ -54,9 +54,9 @@ sealed class Favorites
                         using var argb = new Bitmap(area.Width, area.Height, data.Stride, System.Drawing.Imaging.PixelFormat.Format32bppPArgb, data.Scan0);
                         var result = new Bitmap(argb, 48, 48);
                         for (int x = 5; x < 48; x += 8)
-                        for (int y = 5; y < 48; y += 8)
-                        if (result.GetPixel(x, y).A > 0)
-                            return result;
+                            for (int y = 5; y < 48; y += 8)
+                                if (result.GetPixel(x, y).A > 0)
+                                    return result;
                         result.Dispose();
                         return new Bitmap(raw, 48, 48);
                     }

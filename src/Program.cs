@@ -13,6 +13,14 @@ class HaloDeck
     static int Main(string[] args)
     {
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        if (args.Contains("--prepare") || args.Contains("--verify-build"))
+            return HardwareSetup.Run(args.Contains("--verify-build"));
+        if (args.Contains("--installed"))
+        {
+            string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
+            Directory.CreateDirectory(data);
+            Directory.SetCurrentDirectory(data);
+        }
         if (args.Contains("--check-picker"))
         {
             if (File.Exists("preferiti.json") || !File.Exists("picker-test-only"))
@@ -20,19 +28,27 @@ class HaloDeck
             new Favorites().SelectApps(true);
             return 0;
         }
-#if HARDWARE
- bool test=args.Contains("--test");
-#else
-        bool test = true;
+        bool desktop = args.Contains("--desktop");
+        bool test = args.Contains("--test");
+#if !HARDWARE
+        desktop = true;
 #endif
+        if (test)
+            desktop = false;
         bool enablePreview = args.Contains("--browser-preview");
         using var unique = new Mutex(true, "Local" + (char)92 + (test ? "HaloDeckCheck" : "HaloDeckPanel"), out var first);
+        if (!first && !test)
+            MessageBox.Show("HaloDeck è già in esecuzione. Chiudi la barra attiva prima di cambiare modalità.\nHaloDeck is already running. Close it before switching modes.", "HaloDeck");
         if (!first)
             return 2;
         try
         {
             Log("Opening");
-            using var dev = test ? null : UsbIpTouchBarTransport.Open();
+            using var dev = test || desktop ? null : UsbIpTouchBarTransport.Open();
+            using var tray = !test && !desktop ? new NotifyIcon { Icon = SystemIcons.Application, Text = "HaloDeck", Visible = true, ContextMenuStrip = new ContextMenuStrip() } : null;
+            bool quitting = false;
+            if (tray != null)
+                tray.ContextMenuStrip!.Items.Add("Esci / Quit", null, (_, _) => quitting = true);
             int w = dev?.Width ?? 2008, h = dev?.Height ?? 60;
             if (w < 1800 || h != 60)
                 throw new Exception("Unexpected dimensions");
@@ -43,6 +59,7 @@ class HaloDeck
                 dev.Event += e => q.Enqueue(e);
                 dev.Failed += e => Volatile.Write(ref failure, e);
             }
+            using var window = desktop ? new DesktopBar(w, h, q) : null;
             using var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
             using var font = new Font("Segoe UI Semibold", 24, FontStyle.Regular, GraphicsUnit.Pixel);
             using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
@@ -116,6 +133,12 @@ class HaloDeck
             GetSystemTimes(out long i, out long k, out long u);
             for (int frame = 0; !File.Exists("stop.flag"); frame++)
             {
+                if (tray != null)
+                {
+                    Application.DoEvents();
+                    if (quitting)
+                        break;
+                }
                 if (!test && File.Exists("open-favorites.flag"))
                 {
                     try
@@ -127,7 +150,7 @@ class HaloDeck
                 }
                 if (Volatile.Read(ref failure) is Exception err)
                     throw err;
-                if (frame % 100 == 99 && page == 0)
+                if (!desktop && frame % 100 == 99 && page == 0)
                     _ = Task.Run(() => light.Change(0));
                 if (!test && frame % 28 == 0)
                     privacy.Read();
@@ -351,6 +374,11 @@ class HaloDeck
                                 page = 7;
                                 break;
                             case 8:
+                                if (desktop)
+                                {
+                                    page = 3;
+                                    break;
+                                }
                                 page = 8;
                                 timeout = tick + 4000;
                                 _ = Task.Run(() => light.Change(0));
@@ -596,6 +624,8 @@ class HaloDeck
                                     p.Width = 3.4f;
                                     g.DrawLines(p, new PointF[] { new(6, -13), new(-7, 0), new(6, 13) });
                                 }
+                                else if (j == 8 && desktop)
+                                    g.DrawString("Fn", font, b, 0, 0, fmt);
                                 else if (j == 8)
                                 {
                                     g.DrawRoundedRectangle(p, new RectangleF(-20, -2, 40, 17), new SizeF(3, 3));
@@ -622,9 +652,9 @@ class HaloDeck
                                 {
                                     g.FillPolygon(b, new PointF[] { new(-19, -6), new(-12, -6), new(-3, -14), new(-3, 14), new(-12, 6), new(-19, 6) });
                                     if (!off)
-                                    for (int a = 0; a < 3; a++)
-                                    if (sound.Level >= a * .33)
-                                        g.DrawArc(p, -8 - a * 6, -7 - a * 6, 14 + a * 12, 14 + a * 12, -51, 102);
+                                        for (int a = 0; a < 3; a++)
+                                            if (sound.Level >= a * .33)
+                                                g.DrawArc(p, -8 - a * 6, -7 - a * 6, 14 + a * 12, 14 + a * 12, -51, 102);
                                 }
                                 if (off)
                                 {
@@ -688,6 +718,17 @@ class HaloDeck
                             }
                     using var line = new LinearGradientBrush(new Point(0, 0), new Point(w, 0), C(0), C(2));
                 }
+                if (window != null)
+                {
+                    if (!window.PaintFrame(bmp))
+                        break;
+                    if (frame % 30 == 0)
+                        Log("Desktop frame=" + frame);
+                    if (frame >= 4 && args.Contains("--smoke-desktop"))
+                        break;
+                    Thread.Sleep(drag == 0 ? 41 : 12);
+                    continue;
+                }
                 if (test && page == 0 && strip.Max > 0 && strip.Offset == 0)
                 {
                     bmp.Save("first.png", ImageFormat.Png);
@@ -743,7 +784,7 @@ class HaloDeck
             Log("Stopped");
             return 0;
         }
-        catch (Exception e) { Log(e.ToString()); return 1; }
+        catch (Exception e) { Log(e.ToString()); if (!test && !args.Contains("--smoke-desktop")) MessageBox.Show(e.Message, "HaloDeck"); return 1; }
     }
     static void Press(int key)
     {

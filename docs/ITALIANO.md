@@ -13,8 +13,15 @@
 
 Con HaloDeck puoi aprire le tue app, spostarti in un video e regolare la luce dei tasti dalla Touch Bar del MacBook Pro Intel con Windows e Boot Camp. Quando scorri tra i preferiti, i comandi della musica e del volume restano al loro posto.
 
-> [!NOTE]
-> **Anteprima per sviluppatori** con interfaccia italiana, per Windows x64 e .NET 10. Puoi generare le schermate di prova senza cambiare driver. Per usare il pannello fisico serve una compilazione separata.
+## [Scarica HaloDeck per Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.0/HaloDeck-Setup.exe)
+
+**Beta 0.1.0** · 39,3 MB · [Note di versione e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.0)
+
+1. Apri **HaloDeck-Setup.exe** e premi **Installa**. Windows potrebbe avvisarti che questa beta non ha una firma digitale.
+2. Apri **HaloDeck Desktop** per usare la barra sullo schermo. Trascina le icone con il mouse. Al posto della luminosità della tastiera trovi **Fn**.
+3. Se hai già [configurato la Touch Bar con USB/IP](HARDWARE.md), chiudi Desktop e gli altri gestori della barra. Apri **HaloDeck Touch Bar** dal menu Start. Al primo avvio servono Internet e circa 2 GB di spazio per compilare il supporto hardware sul PC.
+
+Il programma non cambia i driver Apple. Per uscire dalla modalità fisica usa il menu dell’icona nell’area di notifica. Per disinstallare chiudi HaloDeck e apri **Impostazioni → App → App installate**. I preferiti rimangono in `%LOCALAPPDATA%\HaloDeck\Data`.
 
 ## Un giro sulla Touch Bar
 
@@ -44,7 +51,7 @@ Tocca la freccia sulla Home e scegli **F1 – F12**. Per tornare indietro trovi 
 
 ## Prova HaloDeck
 
-Installa il [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) su Windows. [Scarica i sorgenti](https://github.com/Monkeyfarina/HaloDeck/archive/refs/heads/main.zip), estrai lo ZIP e apri PowerShell nella cartella che contiene `src`.
+Per compilare i sorgenti senza installer, installa il [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) su Windows. [Scarica i sorgenti](https://github.com/Monkeyfarina/HaloDeck/archive/refs/heads/main.zip), estrai lo ZIP e apri PowerShell nella cartella che contiene `src`.
 
 ```powershell
 dotnet publish src/HaloDeck.csproj -c Release -o bin/preview

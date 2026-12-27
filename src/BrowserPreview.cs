@@ -80,12 +80,12 @@ sealed class BrowserPreview : IDisposable
                 return;
             }
             for (int x = 0; x <= 4; x++)
-            for (int y = 0; y <= 3; y++)
-                if (GetAncestor(WindowFromPoint(new Point(rect.Left + (width - 1) * x / 4, rect.Top + (height - 1) * y / 3)), 2) != window)
-                {
-                    Dispose();
-                    return;
-                }
+                for (int y = 0; y <= 3; y++)
+                    if (GetAncestor(WindowFromPoint(new Point(rect.Left + (width - 1) * x / 4, rect.Top + (height - 1) * y / 3)), 2) != window)
+                    {
+                        Dispose();
+                        return;
+                    }
             if (GetForegroundWindow() != window)
             {
                 Dispose();

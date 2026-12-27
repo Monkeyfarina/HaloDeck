@@ -75,29 +75,29 @@ sealed class AppStrip(int width)
     public static void Check()
     {
         foreach (int w in new[] { 2008, 2170 })
-        for (int n = 1; n <= 9; n++)
-        {
-            var d = new AppStrip(w);
-            d.Reset(n);
-            int x = w / 4;
-            d.Begin(x);
-            if (d.Move(x - 190, true) != -1)
-                throw new Exception("swipe opened app");
-            d.Begin(x);
-            d.Move(x + 95, false);
-            if (d.Move(x, true) != -1)
-                throw new Exception("reversal opened app");
-            for (int k = 0; k <= d.Max; k++)
+            for (int n = 1; n <= 9; n++)
             {
-                d.Offset = d.Target = k;
-                for (int j = 0; j < Math.Min(4, n); j++)
+                var d = new AppStrip(w);
+                d.Reset(n);
+                int x = w / 4;
+                d.Begin(x);
+                if (d.Move(x - 190, true) != -1)
+                    throw new Exception("swipe opened app");
+                d.Begin(x);
+                d.Move(x + 95, false);
+                if (d.Move(x, true) != -1)
+                    throw new Exception("reversal opened app");
+                for (int k = 0; k <= d.Max; k++)
                 {
-                    int center = (int)(w / 12f + w / 16f * (j + .5f));
-                    d.Begin(center);
-                    if (d.Move(center, true) != j + k + 1)
-                        throw new Exception("wrong app");
+                    d.Offset = d.Target = k;
+                    for (int j = 0; j < Math.Min(4, n); j++)
+                    {
+                        int center = (int)(w / 12f + w / 16f * (j + .5f));
+                        d.Begin(center);
+                        if (d.Move(center, true) != j + k + 1)
+                            throw new Exception("wrong app");
+                    }
                 }
             }
-        }
     }
 }

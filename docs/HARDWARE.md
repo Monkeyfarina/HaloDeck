@@ -2,6 +2,12 @@
 
 This is an experimental developer build for a Touch Bar already configured with local USB/IP. The preview target is independent of that setup. Use a separate output folder for each target.
 
+## Installed version
+
+The [beta installer](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.0) contains the desktop app and original source. On an already prepared Mac, close other renderers and choose **HaloDeck Touch Bar** from Start. If the device is unavailable the helper offers this guide. If it is bound, the helper requests confirmation before downloading and compiling. Allow 2 GB of free space. Close the physical renderer via the notification area.
+
+The helper pins seven external files by SHA-256 and checks the temporary Microsoft SDK 10.0.405 archive by SHA-512. NuGet restores other packages from nuget.org. The hardware build stays on the PC. If the build fails, check `setup-error.txt` under `%LOCALAPPDATA%\Programs\HaloDeck`. Never post that file without removing local paths. The original Boot Camp driver configuration is outside the scope of the installer and uninstaller.
+
 ## Dependencies
 
 Obtain the upstream project separately and review [its notices](https://github.com/LOVEgithub12/touchbar/blob/24a0037d7a8c1cdbfd352f9f02efc8806a393df3/THIRD_PARTY_NOTICES.md). From a HaloDeck checkout on Windows with Git and the .NET 10 SDK, use PowerShell.
