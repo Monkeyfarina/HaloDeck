@@ -162,7 +162,7 @@ static class HardwareSetup
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 File.Copy(file, dest, true);
             }
-            File.WriteAllText(Path.Combine(Target, "ready.txt"), "0.1.1");
+            File.WriteAllText(Path.Combine(Target, "ready.txt"), "0.1.2");
         }
         finally { try { temp.Delete(true); } catch (IOException) { } }
     }

@@ -111,6 +111,7 @@ class HaloDeck
             const float inset = 32;
             using var browser = new BrowserPreview();
             var scrub = new ScrubQueue(player);
+            var fn = new FnOverlay(); if (test) FnOverlay.Check();
             float Ratio(int x, int left, int right) => Math.Clamp((x - w * left / 12f - inset) / (w * (right - left) / 12f - 2 * inset), 0, 1);
             string TimeText(double seconds)
             {
@@ -160,7 +161,16 @@ class HaloDeck
                     track = new(null, "sample", false, true, 0, 295, frame == 5 ? 0 : frame == 6 ? 295 : 99, 1, tick);
                 if (!test && frame % 35 == 0 && drag != 1)
                     sound.Refresh();
-                if (!test && down < 0)
+                if (!test && fn.Change(fn.Read(tick), tick, ref page, ref timeout))
+                {
+                    if (drag == 2) browser.Dispose();
+                    down = -1;
+                    drag = 0;
+                    q.Clear();
+                    if (fn.Active) dev?.WakeForFn();
+                    Log(fn.Active ? "Fn down" : "Fn up");
+                }
+                if (!test && !fn.Active && down < 0)
                 {
                     if (page == 4 && tick > timeout)
                         page = back;
@@ -232,6 +242,17 @@ class HaloDeck
                     if (down < 0)
                         continue;
                     bool up = e.TouchEventType == TouchEventType.TouchUp;
+                    if (fn.Active)
+                    {
+                        if (up)
+                        {
+                            int key = FunctionKey(e.X);
+                            if (key != 0 && key == FunctionKey(down)) Press(key);
+                            touches++;
+                            down = -1;
+                        }
+                        continue;
+                    }
                     if (drag == 4)
                     {
                         int choice = strip.Move(e.X, up);

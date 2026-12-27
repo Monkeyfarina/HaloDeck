@@ -13,9 +13,9 @@
 
 HaloDeck brings app shortcuts, media playback and system controls to the Touch Bar on Intel MacBook Pro models running Windows through Boot Camp. Swipe through your apps with one finger while the playback and volume buttons stay in place.
 
-## [Download HaloDeck for Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.1/HaloDeck-Setup.exe)
+## [Download HaloDeck for Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.2/HaloDeck-Setup.exe)
 
-**0.1.1 beta** · [Release notes and SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.1) · [Italian guide](docs/ITALIANO.md)
+**0.1.2 beta** · [Release notes and SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.2) · [Italian guide](docs/ITALIANO.md)
 
 1. Run **HaloDeck-Setup.exe** and select **Install**. This beta is unsigned. Windows may show a publisher warning.
 2. Open **HaloDeck Desktop** for a clickable on-screen bar. No SDK or drivers required. Drag with the mouse to scroll. **Fn** opens the function row.
@@ -50,7 +50,13 @@ Tap the sun on Home and drag to adjust the built-in display. The slider requires
 
 Tap the keyboard icon, drag the slider and lift your finger to set the backlight. Use **−** and **+** for smaller steps. Tap the speaker on Home for the volume slider.
 
-### Bring back the function row
+### Hold Fn for F1–F12
+
+On a prepared MacBookPro16,1, open **HaloDeck Fn - Enable** from Start and approve the administrator prompt. Hold the physical **Fn** key to show F1–F12. Release it to restore the previous page, including playback or brightness controls. Use **HaloDeck Fn - Remove** to turn off the helper.
+
+The optional helper runs at sign-in and listens for two Apple driver events. Only the helper runs elevated. Other models and driver versions are unverified. See [Fn setup and removal](docs/HARDWARE.md#physical-fn).
+
+### Open the function row manually
 
 ![Function keys F1 through F12 and a dedicated Home button](docs/keys.png)
 

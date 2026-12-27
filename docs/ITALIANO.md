@@ -13,9 +13,9 @@
 
 Con HaloDeck puoi aprire le tue app, spostarti in un video e regolare la luce dei tasti dalla Touch Bar del MacBook Pro Intel con Windows e Boot Camp. Quando scorri tra i preferiti, i comandi della musica e del volume restano al loro posto.
 
-## [Scarica HaloDeck per Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.1/HaloDeck-Setup.exe)
+## [Scarica HaloDeck per Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.2/HaloDeck-Setup.exe)
 
-**Beta 0.1.1** · [Note di versione e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.1)
+**Beta 0.1.2** · [Note di versione e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.2)
 
 1. Apri **HaloDeck-Setup.exe** e premi **Installa**. Windows potrebbe avvisarti che questa beta non ha una firma digitale.
 2. Apri **HaloDeck Desktop** per usare la barra sullo schermo. Trascina le icone con il mouse. Al posto della luminosità della tastiera trovi **Fn**.
@@ -49,7 +49,13 @@ Tocca il sole sulla Home e trascina il cursore. Il display integrato deve suppor
 
 Tocca la tastiera, trascina il cursore e solleva il dito per impostare la luminosità. Per piccoli aggiustamenti usa **−** e **+**. L’altoparlante sulla Home apre un cursore analogo per il volume.
 
-### Ritrova i tasti funzione
+### Tieni premuto Fn per mostrare F1–F12
+
+Con la Touch Bar già configurata, apri **HaloDeck Fn - Enable** dal menu Start e conferma la richiesta di amministratore. Tieni premuto il tasto fisico **Fn** per visualizzare F1–F12. Quando lo rilasci, ritrovi la pagina precedente, anche durante un video o la regolazione della luminosità.
+
+Il componente facoltativo si avvia a ogni accesso con privilegi elevati e ascolta due notifiche del driver Apple. HaloDeck continua a funzionare con i normali permessi utente. La funzione è stata provata solo su MacBookPro16,1 con Windows 11. Per disattivarla apri **HaloDeck Fn - Remove** dal menu Start prima di disinstallare HaloDeck.
+
+### Apri i tasti funzione dal menu
 
 ![Fila completa da F1 a F12 con tasto Home a sinistra](keys.png)
 

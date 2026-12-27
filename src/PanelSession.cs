@@ -227,6 +227,7 @@ sealed class PanelSession : NativeWindow, IDisposable
 #if HARDWARE
     long lastWarning=-60000;
 #endif
+    public void WakeForFn() { if (!closed && !sleeping && !dark) Wake(true); }
     bool Wake(bool renew)
     {
 #if HARDWARE

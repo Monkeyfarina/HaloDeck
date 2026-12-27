@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
 !include "MUI2.nsh"
@@ -9,10 +9,10 @@ OutFile "${DEST}"
 InstallDir "$LOCALAPPDATA\Programs\HaloDeck"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
-VIProductVersion "0.1.1.0"
+VIProductVersion "0.1.2.0"
 VIAddVersionKey "ProductName" "HaloDeck"
 VIAddVersionKey "FileDescription" "HaloDeck Setup (Windows x64)"
-VIAddVersionKey "FileVersion" "0.1.1"
+VIAddVersionKey "FileVersion" "0.1.2"
 VIAddVersionKey "LegalCopyright" "HaloDeck contributors"
 !define MUI_ICON "..\src\HaloDeck.ico"
 !define MUI_UNICON "..\src\HaloDeck.ico"
@@ -32,8 +32,8 @@ VIAddVersionKey "LegalCopyright" "HaloDeck contributors"
 !insertmacro MUI_LANGUAGE "Italian"
 LangString Welcome ${LANG_ENGLISH} "Install HaloDeck for your Windows account.$\r$\n$\r$\nDesktop runs on screen, even without a Touch Bar. Use the Start menu for the optional hardware mode. It requires a separately configured Apple Touch Bar and internet access.$\r$\n$\r$\nSetup does not change drivers or add a login task."
 LangString Welcome ${LANG_ITALIAN} "Installa HaloDeck per il tuo account Windows.$\r$\n$\r$\nLa barra Desktop funziona sullo schermo anche senza Touch Bar. Dal menu Start puoi attivare la modalità hardware, che richiede una Touch Bar già configurata e Internet.$\r$\n$\r$\nIl programma non modifica i driver e non si avvia da solo all'accesso."
-LangString Ready ${LANG_ENGLISH} "Open HaloDeck Desktop now, or choose HaloDeck Touch Bar from Start for a prepared device. Close one mode before starting the other."
-LangString Ready ${LANG_ITALIAN} "Apri HaloDeck Desktop ora o scegli HaloDeck Touch Bar dal menu Start per un dispositivo già configurato. Chiudi una modalità prima di aprire l'altra."
+LangString Ready ${LANG_ENGLISH} "Open HaloDeck Desktop now, or choose HaloDeck Touch Bar from Start for a prepared device. Close one mode before starting the other. For physical Fn, choose HaloDeck Fn - Enable from Start (optional, administrator access required)."
+LangString Ready ${LANG_ITALIAN} "Apri HaloDeck Desktop ora o scegli HaloDeck Touch Bar dal menu Start per un dispositivo già configurato. Chiudi una modalità prima di aprire l'altra. Per Fn fisico scegli HaloDeck Fn - Enable dal menu Start (facoltativo, richiede privilegi amministrativi)."
 LangString Start ${LANG_ENGLISH} "Open HaloDeck Desktop"
 LangString Start ${LANG_ITALIAN} "Apri HaloDeck Desktop"
 Function Launch
@@ -69,8 +69,10 @@ Section
   CreateDirectory "$SMPROGRAMS\HaloDeck"
   CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Desktop.lnk" "$INSTDIR\HaloDeck.exe" "--installed --desktop"
   CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Touch Bar.lnk" "$INSTDIR\HaloDeck.exe" "--prepare"
+  CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Enable.lnk" "$INSTDIR\FnSetup.exe" "--enable"
+  CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Remove.lnk" "$INSTDIR\FnSetup.exe" "--remove"
   WriteRegStr HKCU "${KEY}" "DisplayName" "HaloDeck"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.1"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.2"
   WriteRegStr HKCU "${KEY}" "Publisher" "HaloDeck contributors"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\HaloDeck.exe"
@@ -85,6 +87,15 @@ Section "Uninstall"
   ${If} $0 == $INSTDIR
     Delete "$SMPROGRAMS\HaloDeck\HaloDeck Desktop.lnk"
     Delete "$SMPROGRAMS\HaloDeck\HaloDeck Touch Bar.lnk"
+    IfFileExists "$PROGRAMFILES64\HaloDeckFn\HaloDeckFn.exe" 0 skipFn
+    IfSilent skipFn
+    ExecWait '"$INSTDIR\FnSetup.exe" --remove' $1
+    ${If} $1 != 0
+      Abort
+    ${EndIf}
+    skipFn:
+    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Enable.lnk"
+    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Remove.lnk"
     RMDir "$SMPROGRAMS\HaloDeck"
     DeleteRegKey HKCU "${KEY}"
   ${EndIf}

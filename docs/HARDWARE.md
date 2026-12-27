@@ -4,9 +4,17 @@ This is an experimental developer build for a Touch Bar already configured with 
 
 ## Installed version
 
-The [beta installer](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.1) contains the desktop app and original source. On an already prepared Mac, close other renderers and choose **HaloDeck Touch Bar** from Start. If the device is unavailable the helper offers this guide. If it is bound, the helper requests confirmation before downloading and compiling. Allow 2 GB of free space. Close the physical renderer via the notification area.
+The [beta installer](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.2) contains the desktop app and original source. On an already prepared Mac, close other renderers and choose **HaloDeck Touch Bar** from Start. If the device is unavailable the helper offers this guide. If it is bound, the helper requests confirmation before downloading and compiling. Allow 2 GB of free space. Close the physical renderer via the notification area.
 
 The helper pins seven external files by SHA-256 and checks the temporary Microsoft SDK 10.0.405 archive by SHA-512. NuGet restores other packages from nuget.org. The hardware build stays on the PC. If the build fails, check `setup-error.txt` under `%LOCALAPPDATA%\Programs\HaloDeck`. Never post that file without removing local paths. The original Boot Camp driver configuration is outside the scope of the installer and uninstaller.
+
+## Physical Fn
+
+After preparing the panel, choose **HaloDeck Fn - Enable** from Start. Use an administrator account and confirm UAC as the same user. The helper requires AppleKeyboardInternalUSB.sys. The physical key was tested on a MacBookPro16,1 running Windows 11 with the stock Apple display driver inactive and the USB/IP panel connected. Driver updates may change or suppress the events.
+
+The helper uses a real-time ETW session for the Apple keyboard provider and filters for Fn down and up (28 and 29). It shares a held/released flag with HaloDeck in the current Windows session. It does not record typed text or save a trace file. It installs in Program Files under HaloDeckFn and registers the elevated **HaloDeck - Fn** task at sign-in, including on battery. This does not start the main app.
+
+To disable it, choose **HaloDeck Fn - Remove** from Start. Interactive uninstall also prompts to remove the helper. Remove it first if uninstalling silently. If Fn does not respond, use the Home chevron and choose **F1 – F12**.
 
 ## Dependencies
 

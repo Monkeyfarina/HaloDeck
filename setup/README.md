@@ -6,7 +6,7 @@ Use Windows x64 with PowerShell 7, .NET SDK 10.0.405 and NSIS 3.13. The compiler
 ./setup/Build.ps1 -Out "$PWD/bin/release" -Compiler "$env:NSISDIR\makensis.exe"
 ```
 
-The build produces HaloDeck-Setup.exe and its SHA-256 file. Only the desktop build is packaged. The regular user installation writes to %LOCALAPPDATA%\Programs\HaloDeck and adds two Start shortcuts. No admin rights, automatic login task, USB driver changes or firewall changes are required by the installer.
+The build produces HaloDeck-Setup.exe and its SHA-256 file. The package includes the desktop build and the optional Fn setup tool, compiled with the Windows .NET Framework 4.x x64 C# compiler. FnSetup.exe --check verifies its embedded helper without elevation. The regular user installation writes to %LOCALAPPDATA%\Programs\HaloDeck and adds four Start shortcuts. No admin rights, automatic login task, USB driver changes or firewall changes are required by the installer.
 
 The physical mode helper uses the paths and hashes in upstream.txt. Check the upstream project revision in HardwareSetup.cs before making changes. Never package a locally combined hardware build as part of the MIT installer.
 
