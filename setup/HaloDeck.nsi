@@ -85,8 +85,6 @@ Section "Uninstall"
   SetShellVarContext current
   ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
   ${If} $0 == $INSTDIR
-    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Desktop.lnk"
-    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Touch Bar.lnk"
     IfFileExists "$PROGRAMFILES64\HaloDeckFn\HaloDeckFn.exe" 0 skipFn
     IfSilent skipFn
     ExecWait '"$INSTDIR\FnSetup.exe" --remove' $1
@@ -94,6 +92,8 @@ Section "Uninstall"
       Abort
     ${EndIf}
     skipFn:
+    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Desktop.lnk"
+    Delete "$SMPROGRAMS\HaloDeck\HaloDeck Touch Bar.lnk"
     Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Enable.lnk"
     Delete "$SMPROGRAMS\HaloDeck\HaloDeck Fn - Remove.lnk"
     RMDir "$SMPROGRAMS\HaloDeck"
