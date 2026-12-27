@@ -1,4 +1,4 @@
-﻿Unicode true
+Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
 !include "MUI2.nsh"
@@ -9,10 +9,10 @@ OutFile "${DEST}"
 InstallDir "$LOCALAPPDATA\Programs\HaloDeck"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
-VIProductVersion "0.1.0.0"
+VIProductVersion "0.1.1.0"
 VIAddVersionKey "ProductName" "HaloDeck"
 VIAddVersionKey "FileDescription" "HaloDeck Setup (Windows x64)"
-VIAddVersionKey "FileVersion" "0.1.0"
+VIAddVersionKey "FileVersion" "0.1.1"
 VIAddVersionKey "LegalCopyright" "HaloDeck contributors"
 !define MUI_ICON "..\src\HaloDeck.ico"
 !define MUI_UNICON "..\src\HaloDeck.ico"
@@ -70,7 +70,7 @@ Section
   CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Desktop.lnk" "$INSTDIR\HaloDeck.exe" "--installed --desktop"
   CreateShortcut "$SMPROGRAMS\HaloDeck\HaloDeck Touch Bar.lnk" "$INSTDIR\HaloDeck.exe" "--prepare"
   WriteRegStr HKCU "${KEY}" "DisplayName" "HaloDeck"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.1"
   WriteRegStr HKCU "${KEY}" "Publisher" "HaloDeck contributors"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\HaloDeck.exe"

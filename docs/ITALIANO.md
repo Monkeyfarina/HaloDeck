@@ -13,9 +13,9 @@
 
 Con HaloDeck puoi aprire le tue app, spostarti in un video e regolare la luce dei tasti dalla Touch Bar del MacBook Pro Intel con Windows e Boot Camp. Quando scorri tra i preferiti, i comandi della musica e del volume restano al loro posto.
 
-## [Scarica HaloDeck per Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.0/HaloDeck-Setup.exe)
+## [Scarica HaloDeck per Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.1/HaloDeck-Setup.exe)
 
-**Beta 0.1.0** · 39,3 MB · [Note di versione e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.0)
+**Beta 0.1.1** · [Note di versione e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.1)
 
 1. Apri **HaloDeck-Setup.exe** e premi **Installa**. Windows potrebbe avvisarti che questa beta non ha una firma digitale.
 2. Apri **HaloDeck Desktop** per usare la barra sullo schermo. Trascina le icone con il mouse. Al posto della luminosità della tastiera trovi **Fn**.
@@ -36,6 +36,12 @@ Tocca la griglia, scegli fino a nove app e premi **Salva**. Le prime quattro com
 ![Barra video con tempo trascorso, durata e pulsante per avanzare di 15 secondi](video.png)
 
 Quando avvii un video in un lettore compatibile, la barra di avanzamento si apre da sola. Trascina il cursore, tocca **+15 s** per saltare in avanti oppure **Home** per tornare ai comandi principali. Alcuni siti comunicano solo il titolo o la durata. Il browser può anche segnalare un brano musicale come video.
+
+### Regola la luminosità dello schermo
+
+![Cursore della luminosità dello schermo al 42 per cento](display.png)
+
+Tocca il sole sulla Home e trascina il cursore. Il display integrato deve supportare il controllo della luminosità da Windows. Dopo la sospensione o la chiusura del coperchio, HaloDeck prova a riconnettersi automaticamente. Se la barra è spenta, toccala una volta per riattivarla.
 
 ### Regola la luce della tastiera
 

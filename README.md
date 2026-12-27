@@ -13,9 +13,9 @@
 
 HaloDeck brings app shortcuts, media playback and system controls to the Touch Bar on Intel MacBook Pro models running Windows through Boot Camp. Swipe through your apps with one finger while the playback and volume buttons stay in place.
 
-## [Download HaloDeck for Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.0/HaloDeck-Setup.exe)
+## [Download HaloDeck for Windows x64 ↓](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.1.1/HaloDeck-Setup.exe)
 
-**0.1.0 beta** · 39.3 MB · [Release notes and SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.0) · [Italian guide](docs/ITALIANO.md)
+**0.1.1 beta** · [Release notes and SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.1) · [Italian guide](docs/ITALIANO.md)
 
 1. Run **HaloDeck-Setup.exe** and select **Install**. This beta is unsigned. Windows may show a publisher warning.
 2. Open **HaloDeck Desktop** for a clickable on-screen bar. No SDK or drivers required. Drag with the mouse to scroll. **Fn** opens the function row.
@@ -37,6 +37,12 @@ Tap the grid, choose up to nine apps in the order you want, then press **Salva**
 ![Playback timeline with separate elapsed and total times](docs/video.png)
 
 Start a video in a compatible player and the timeline appears automatically. Drag to seek, tap **+15 s** to skip ahead or tap **Home** to dismiss it. Some sites provide only a title or a read-only timeline. Browsers can also report music as video.
+
+### Adjust the display
+
+![Display brightness slider at 42 percent](docs/display.png)
+
+Tap the sun on Home and drag to adjust the built-in display. The slider requires Windows brightness support. After sleep or a lid close, HaloDeck tries to reconnect automatically. If the bar is dark, tap once to wake it.
 
 ### Adjust the keyboard by feel
 

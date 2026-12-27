@@ -44,7 +44,8 @@ class HaloDeck
         try
         {
             Log("Opening");
-            using var dev = test || desktop ? null : UsbIpTouchBarTransport.Open();
+            var q = new ConcurrentQueue<TouchEventArgs>();
+            using var dev = test || desktop ? null : new PanelSession(q);
             using var tray = !test && !desktop ? new NotifyIcon { Icon = SystemIcons.Application, Text = "HaloDeck", Visible = true, ContextMenuStrip = new ContextMenuStrip() } : null;
             bool quitting = false;
             if (tray != null)
@@ -52,13 +53,6 @@ class HaloDeck
             int w = dev?.Width ?? 2008, h = dev?.Height ?? 60;
             if (w < 1800 || h != 60)
                 throw new Exception("Unexpected dimensions");
-            var q = new ConcurrentQueue<TouchEventArgs>();
-            Exception? failure = null;
-            if (dev != null)
-            {
-                dev.Event += e => q.Enqueue(e);
-                dev.Failed += e => Volatile.Write(ref failure, e);
-            }
             using var window = desktop ? new DesktopBar(w, h, q) : null;
             using var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
             using var font = new Font("Segoe UI Semibold", 24, FontStyle.Regular, GraphicsUnit.Pixel);
@@ -67,7 +61,8 @@ class HaloDeck
  new[]{Color.FromArgb(135,197,247),Color.FromArgb(236,241,247),Color.FromArgb(177,196,216)},
  new[]{Color.FromArgb(149,209,196),Color.FromArgb(239,244,242),Color.FromArgb(172,196,190)},
  new[]{Color.FromArgb(225,193,148),Color.FromArgb(245,241,235),Color.FromArgb(199,190,181)}};
-            int Slot(int x, int screen) => Math.Clamp(x, 0, w - 1) * (screen == 3 ? 13 : 12) / w;
+            var display=new DisplayLight(); if(test){display.Level=42;foreach(int idx in Enumerable.Range(0,5))if(DisplayLight.HomeSlot((int)(w*(10.5+idx)/15),w)!=(idx==0?12:idx+7))throw new Exception("Home mapping");}
+ int Slot(int x,int screen)=>screen==0?DisplayLight.HomeSlot(x,w): Math.Clamp(x, 0, w - 1) * (screen == 3 ? 13 : 12) / w;
             int FunctionKey(int x) => Slot(x, 3) == 0 ? 0 : 111 + Slot(x, 3);
             if (test)
             {
@@ -148,8 +143,13 @@ class HaloDeck
                     }
                     catch (IOException) { }
                 }
-                if (Volatile.Read(ref failure) is Exception err)
-                    throw err;
+                if (dev != null && !dev.Ready())
+                {
+                    down = -1;
+                    drag = 0;
+                    browser.Dispose();
+                    continue;
+                }
                 if (!desktop && frame % 100 == 99 && page == 0)
                     _ = Task.Run(() => light.Change(0));
                 if (!test && frame % 28 == 0)
@@ -164,7 +164,7 @@ class HaloDeck
                 {
                     if (page == 4 && tick > timeout)
                         page = back;
-                    if (page == 8 && tick > timeout)
+                    if((page==8||page==9)&&tick > timeout)
                         page = 0;
                     if (!track.Playing)
                         opened = "";
@@ -176,7 +176,7 @@ class HaloDeck
                         if (back == 5)
                             back = 0;
                     }
-                    else if (track.Playing && track.Auto && track.Id != opened && page != 4 && page != 8)
+                    else if (track.Playing && track.Auto && track.Id != opened && page != 4 && page!=8 && page!=9)
                     {
                         page = 5;
                         opened = track.Id;
@@ -196,6 +196,12 @@ class HaloDeck
                     strip.Step();
                 while (q.TryDequeue(out var e))
                 {
+                    if (dev != null && dev.WakeOnly(e.TouchEventType))
+                    {
+                        down = -1;
+                        drag = 0;
+                        continue;
+                    }
                     int slot = Slot(e.X, page);
                     if (e.TouchEventType == TouchEventType.TouchDown)
                     {
@@ -206,7 +212,8 @@ class HaloDeck
                             drag = 4;
                             strip.Begin(e.X);
                         }
-                        if (page == 8 && slot >= 2 && slot < 9)
+                        if(page==9&&slot>=2&&slot<9&&display.Level>=0)drag=5;
+ if(page==8&&slot >= 2 && slot < 9)
                             drag = 3;
                         if (page == 4)
                         {
@@ -245,7 +252,8 @@ class HaloDeck
                     }
                     if (drag != 0)
                     {
-                        if (drag == 3)
+                        if(drag==5){display.Set((int)Math.Round(Ratio(e.X,2,9)*100));timeout=tick+3500;}
+ else if(drag==3)
                         {
                             brightnessPreview = Ratio(e.X, 2, 9);
                             timeout = tick + 3500;
@@ -342,7 +350,8 @@ class HaloDeck
                         else
                             theme = (theme + 1) % 3;
                     }
-                    else if (page == 8)
+                    else if(page==9){if(slot==0||slot==11)page=0;else if(slot==1||slot==10){display.Step(slot==1?-5:5);timeout=tick+3500;}}
+ else if(page==8)
                     {
                         if (slot == 0 || slot == 11)
                             page = 0;
@@ -373,7 +382,8 @@ class HaloDeck
                             case 7:
                                 page = 7;
                                 break;
-                            case 8:
+                            case 12:page=9;timeout=tick+4000;display.Refresh();break;
+ case 8:
                                 if (desktop)
                                 {
                                     page = 3;
@@ -466,7 +476,7 @@ class HaloDeck
                     {
                         float unit = w / (page == 3 ? 13f : 12f);
                         var r = new RectangleF(unit * x + 6, 4, unit * n - 12, 52);
-                        if (!(page == 5 && x is 2 or 9) && !(page == 8 && x == 9) && !(page == 4 && x == 10))
+                        if (!(page == 5 && x is 2 or 9) && !((page==8||page==9)&&x==9) && !(page == 4 && x == 10))
                             Glass(r, down >= 0 && Slot(down, page) >= x && Slot(down, page) < x + n);
                         using var fg = new SolidBrush(C(col));
                         g.DrawString(s, font, fg, r, fmt);
@@ -536,9 +546,8 @@ class HaloDeck
                         Key(11, 1, sound.Muted ? "Muto" : "Vol  " + volume, 0);
                     }
                     else
-                        if (page == 8)
-                        {
-                            Key(0, 1, "‹  Home", 1);
+                        if(page==9){Key(0,1,"‹  Home",1);Key(1,1,"−",1);if(display.Error)Key(2,7,"Luminosità schermo non disponibile",2);else Slider(2,9,Math.Max(0,display.Level)/100.0,display.Level>=0);Key(9,1,display.Level<0?"—":display.Level+"%",0);Key(10,1,"+",1);Key(11,1,"Fine",0);}
+ else if(page==8){Key(0, 1, "‹  Home", 1);
                             Key(1, 1, "−", 1);
                             Slider(2, 9, drag == 3 ? brightnessPreview : Math.Max(0, light.Level) / 100.0, true);
                             Key(9, 1, light.Error ? "—" : (drag == 3 ? Math.Round(brightnessPreview * 100) : light.Level) + "%", 0);
@@ -568,14 +577,12 @@ class HaloDeck
                             var tiles = fav.Tiles;
                             Group(0, 1);
                             Group(4, 3);
-                            Group(8, 4);
+                            Glass(new RectangleF(8*unit+7,4,4*unit-14,52));using(var divider=new Pen(Color.FromArgb(65,180,200,224),1))for(int t=1;t<5;t++)g.DrawLine(divider,(8+t*.8f)*unit,20,(8+t*.8f)*unit,40);
                             if (tiles.Length > 0)
                                 strip.Draw(g, tiles, C(0));
-                            for (int j = 0; j < 12; j++)
-                            {
-                                float center = (j + .5f) * unit;
+                            for(int j=0;j<13;j++){float cell=j<8?unit:.8f*unit;float center=j<8?(j+.5f)*unit:8*unit+((j==12?0:j-7)+.5f)*cell;
                                 if (drag != 4 && down >= 0 && Slot(down, 0) == j)
-                                    Glass(new RectangleF(unit * j + 8, 4, unit - 16, 52), true);
+                                    Glass(new RectangleF(center-cell/2+8,4,cell-16, 52), true);
                                 bool off = j == 9 && privacy.Mic == 0 || j == 10 && privacy.Cam == 0 || j == 11 && sound.Muted;
                                 bool unknown = j == 9 && privacy.Mic < 0 || j == 10 && (privacy.Busy != 0 || privacy.Cam < 0);
                                 Color ink = off ? Color.FromArgb(255, 117, 110) : unknown ? Color.Silver : Color.FromArgb(248, 248, 250);
@@ -619,7 +626,8 @@ class HaloDeck
                                     else
                                         g.FillPolygon(b, new PointF[] { new(-10, -16), new(15, 0), new(-10, 16) });
                                 }
-                                else if (j == 7)
+                                else if(j==12)DisplayLight.DrawSun(g,p);
+ else if(j==7)
                                 {
                                     p.Width = 3.4f;
                                     g.DrawLines(p, new PointF[] { new(6, -13), new(-7, 0), new(6, 13) });
@@ -766,7 +774,7 @@ class HaloDeck
                 {
                     if (page == 5 && frame < 7)
                         continue;
-                    if (++page == 9)
+                    if(++page==10)
                     {
                         if (FunctionKey(w / 26) == 0)
                             page = 0;
@@ -778,7 +786,7 @@ class HaloDeck
                     continue;
                 }
                 if (frame % 30 == 0)
-                    Log($"Live {w}x{h} frame={frame} touches={touches} page={page} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}");
+                    Log($"Live {w}x{h} frame={frame} touches={touches} page={page} screen={display.Level} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}");
                 Thread.Sleep(drag == 0 && strip.Target == strip.Offset ? 45 : 12);
             }
             Log("Stopped");

@@ -4,7 +4,7 @@ This is an experimental developer build for a Touch Bar already configured with 
 
 ## Installed version
 
-The [beta installer](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.0) contains the desktop app and original source. On an already prepared Mac, close other renderers and choose **HaloDeck Touch Bar** from Start. If the device is unavailable the helper offers this guide. If it is bound, the helper requests confirmation before downloading and compiling. Allow 2 GB of free space. Close the physical renderer via the notification area.
+The [beta installer](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.1.1) contains the desktop app and original source. On an already prepared Mac, close other renderers and choose **HaloDeck Touch Bar** from Start. If the device is unavailable the helper offers this guide. If it is bound, the helper requests confirmation before downloading and compiling. Allow 2 GB of free space. Close the physical renderer via the notification area.
 
 The helper pins seven external files by SHA-256 and checks the temporary Microsoft SDK 10.0.405 archive by SHA-512. NuGet restores other packages from nuget.org. The hardware build stays on the PC. If the build fails, check `setup-error.txt` under `%LOCALAPPDATA%\Programs\HaloDeck`. Never post that file without removing local paths. The original Boot Camp driver configuration is outside the scope of the installer and uninstaller.
 
