@@ -15,12 +15,17 @@ internal static class HaloEngine
 #endif
     static readonly CancellationTokenSource stop = new();
     static Thread worker;
+    static CancellationTokenSource desktop;
+    static bool browserPreview;
+    internal static bool DesktopOpen => !Physical && worker?.IsAlive == true;
+    internal static bool DesktopFailed { get; private set; }
     static readonly PanelLink link = new();
     internal static string Status => link.Status;
     internal static void Edit() => link.Edit();
     internal static void Reconnect() => link.Reconnect();
     internal static void Start(bool preview)
     {
+        browserPreview = preview;
         var data = File.Exists(Path.Combine(Root, "portable.flag"))
             ? Path.Combine(Root, "Data")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
@@ -55,9 +60,37 @@ internal static class HaloEngine
         worker.SetApartmentState(ApartmentState.STA);
         worker.Start();
     }
+    // Called on the suite UI thread. The renderer owns its WinForms window
+    // and shares the meeting state and favorites with the Win+A panel.
+    internal static void OpenDesktop(string screen, bool wide)
+    {
+        if (Physical || DesktopOpen || stop.IsCancellationRequested) return;
+        desktop?.Dispose();
+        desktop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+        DesktopFailed = false;
+        var args = new System.Collections.Generic.List<string> { "--desktop", "--display", screen };
+        if (wide) args.Add("--wide");
+        if (browserPreview) args.Add("--browser-preview");
+        var source = desktop;
+        worker = new Thread(() =>
+        {
+            try
+            {
+                DesktopFailed = HaloDeck.Run(args.ToArray(), source.Token, link) != 0;
+            }
+            catch (Exception ex) { Debug.WriteLine(ex); DesktopFailed = true; }
+            finally { link.Offline(); source.Cancel(); }
+        }) { IsBackground = true, Name = "HaloDeck Desktop" };
+        worker.SetApartmentState(ApartmentState.STA);
+        worker.Start();
+    }
+
+    internal static void CloseDesktop() => desktop?.Cancel();
+
     internal static void Stop()
     {
         stop.Cancel();
         worker?.Join(2500);
+        if (worker?.IsAlive != true) desktop?.Dispose();
     }
 }

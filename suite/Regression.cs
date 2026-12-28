@@ -7,6 +7,73 @@ using System.Windows.Media;
 // Offline checks. Never load the user's data or register a physical device.
 partial class FarinaBook
 {
+    static void CheckPanels(Action<bool,string> require)
+    {
+        foreach (var model in new[] { "13,2", "13,3", "14,2", "14,3" })
+        {
+            var profile = TouchBarProfile.Identify("MacBookPro" + model, PanelBinding.VBoxUsb, true);
+            require(profile.Family == MacFamily.T1 && profile.Wide && !profile.CanPrepare, "T1 guard " + model);
+        }
+        foreach (var model in new[] { "13,1", "14,1" })
+        {
+            var profile = TouchBarProfile.Identify("MacBookPro" + model, PanelBinding.VBoxUsb, false);
+            require(profile.Family == MacFamily.NoBar && !profile.Wide && !profile.CanPrepare, "no bar " + model);
+        }
+        foreach (int family in new[] { 15, 16 })
+        for (int id = 1; id <= 4; id++)
+        {
+            string model = $"MacBookPro{family},{id}";
+            var profile = TouchBarProfile.Identify(" " + model + " ", PanelBinding.VBoxUsb, true);
+            require(profile.Family == MacFamily.T2 && profile.Model == model &&
+                profile.Wide == (family == 15) && profile.CanPrepare, "T2 layout " + model);
+            foreach (var binding in new[] { PanelBinding.Unknown, PanelBinding.Missing, PanelBinding.Multiple, PanelBinding.OtherDriver })
+                require(!TouchBarProfile.Identify(model, binding, true).CanPrepare, "missing or ambiguous USB " + model);
+        }
+        var unrecognized = TouchBarProfile.Identify("MacBookPro15,123-private", PanelBinding.Missing, false);
+        require(unrecognized.Family == MacFamily.Unknown && !unrecognized.Wide && !unrecognized.Report().Contains("private"), "exact model and redaction");
+        require(TouchBarProfile.BindingFor(0,0) == PanelBinding.Missing && TouchBarProfile.BindingFor(1,0) == PanelBinding.OtherDriver &&
+            TouchBarProfile.BindingFor(2,1) == PanelBinding.Multiple && TouchBarProfile.BindingFor(1,1) == PanelBinding.VBoxUsb, "one live display");
+
+        const TouchEventType down = TouchEventType.TouchDown, move = TouchEventType.TouchMove, up = TouchEventType.TouchUp;
+        var compact = new BarLayout(2008, 60);
+        require(compact.Origin == 0 && compact.Route(0, down) == BarAction.Content && compact.Route(2007, up) == BarAction.Content, "physical Esc");
+        var wide = new BarLayout(2170, 60);
+        require(wide.Origin == 162 && wide.ContentWidth == 2008 && wide.Route(100, up) == BarAction.Cancel, "ignore orphan Esc release");
+        require(wide.Route(0, down) == BarAction.Cancel && wide.Held && wide.Route(120, move) == BarAction.Cancel &&
+            wide.Route(161, up) == BarAction.Escape && !wide.Held && wide.Route(161, up) == BarAction.Cancel, "Esc once on release");
+        require(wide.Route(162, down) == BarAction.Content && wide.Route(2169, up) == BarAction.Content, "first and last control");
+        wide.Route(161, down);
+        require(wide.Route(162, move) == BarAction.Cancel && wide.Route(161, up) == BarAction.Cancel, "slide out of Esc");
+        wide.Route(2111, down);
+        require(wide.Route(80, up) == BarAction.Cancel, "slide into Esc");
+        wide.Route(80, down);
+        wide.Cancel();
+        require(wide.Route(80, up) == BarAction.Cancel, "Fn or wake during Esc");
+        wide.Route(2100, down);
+        require(wide.Route(-1, move) == BarAction.Cancel && wide.Route(2121, up) == BarAction.Cancel &&
+            wide.Route(2170, down) == BarAction.Cancel, "pointer capture lost");
+        require(new BarLayout(2008, 60, true).Origin == 162, "model hint for a nonstandard width");
+        foreach (var shape in new[] { (1799,60), (4097,60), (2008,59) })
+        {
+            bool rejected = false;
+            try { _ = new BarLayout(shape.Item1, shape.Item2); } catch (ArgumentOutOfRangeException) { rejected=true; }
+            require(rejected, "reject unsupported geometry");
+        }
+        using var content = new System.Drawing.Bitmap(2008,60);
+        using var output = new System.Drawing.Bitmap(2170,60);
+        content.SetPixel(0,0,System.Drawing.Color.Lime);
+        content.SetPixel(2007,59,System.Drawing.Color.Blue);
+        wide.Compose(output, content);
+        require(output.GetPixel(162,0).G == 255 && output.GetPixel(2169,59).B == 255 &&
+            output.GetPixel(12,30).B > 0, "wide frame has Esc and both content edges");
+        var area = new System.Drawing.Rectangle(-1440,-30,1440,840);
+        var fit = DesktopBar.Fit(area,2170,60,true);
+        require(area.Contains(fit) && fit.Bottom == area.Bottom && fit.Left == area.Left, "secondary display on left");
+        require(DesktopBar.Map(new(0,0),fit.Size,2170) == 0 && DesktopBar.Map(new(720,10),fit.Size,2170) == 1085 &&
+            DesktopBar.Map(new(1440,10),fit.Size,2170) == -1 && DesktopBar.Map(new(20,fit.Height),fit.Size,2170) == -1 &&
+            DesktopBar.Map(new(-1,0),fit.Size,2170) == -1, "desktop pointer bounds and scaling");
+    }
+
     internal static int Regression()
     {
         testing = true;
@@ -21,6 +88,7 @@ partial class FarinaBook
         try
         {
             Directory.SetCurrentDirectory(test.FullName);
+            CheckPanels(Require);
             Require(Swipe.Tests(), "gestures");
             FnOverlay.Check();
             AppStrip.Check();

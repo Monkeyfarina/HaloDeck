@@ -127,13 +127,15 @@ internal sealed class MeetingBar
         Key(6,"\uE778",T("Esci  ·  1,2 s","Leave  ·  1.2 s"));
         g.Restore(save);
     }
-    internal static void Preview()
+    internal static void Preview(bool wide)
     {
         using var b = new Bitmap(2008,60);
         using (var g = Graphics.FromImage(b)) {
             g.Clear(Color.Black);
             new MeetingBar().Draw(g,2008,CallState.Sample,.52f,false,Environment.TickCount64);
         }
-        b.Save("meeting.png", System.Drawing.Imaging.ImageFormat.Png);
+        using var frame = new Bitmap(wide ? BarLayout.Wide : BarLayout.Compact, BarLayout.Height);
+        new BarLayout(frame.Width, frame.Height).Compose(frame, b);
+        frame.Save("meeting.png", System.Drawing.Imaging.ImageFormat.Png);
     }
 }

@@ -1,41 +1,102 @@
 using System.Collections.Concurrent;
 using WindowsTouchBar.Events;
 
-// Render on the same thread that owns the form. Never send a click to a background window.
+// Use the Windows display and primary pointer, without claiming a USB device.
+// A tap should leave the target application (including the active call) focused.
 sealed class DesktopBar : Form
 {
-    readonly PictureBox panel = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.StretchImage };
-    protected override bool ShowWithoutActivation => !Enabled;
-    public DesktopBar(int width, int height, ConcurrentQueue<TouchEventArgs> input, bool smoke = false)
+    const int WM_MOUSEACTIVATE = 0x21, MA_NOACTIVATE = 3, WS_EX_NOACTIVATE = 0x08000000;
+    sealed class Surface : PictureBox
     {
+        protected override void WndProc(ref Message m)
+        {
+            // Let a long press reach HaloDeck instead of the pen context menu.
+            if (m.Msg == 0x02CC) { m.Result = (IntPtr)1; return; }
+            if (m.Msg == WM_MOUSEACTIVATE) { m.Result = (IntPtr)MA_NOACTIVATE; return; }
+            base.WndProc(ref m);
+        }
+    }
+    readonly Surface panel = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.StretchImage };
+    readonly string? target;
+    readonly int canvasWidth, canvasHeight;
+    long nextCheck;
+    Rectangle lastArea;
+    protected override bool ShowWithoutActivation => true;
+    protected override CreateParams CreateParams
+    {
+        get { var p = base.CreateParams; p.ExStyle |= WS_EX_NOACTIVATE; return p; }
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WM_MOUSEACTIVATE) { m.Result = (IntPtr)MA_NOACTIVATE; return; }
+        base.WndProc(ref m);
+    }
+    internal static int Map(Point point, Size surface, int width) =>
+        point.X < 0 || point.Y < 0 || point.X >= surface.Width || point.Y >= surface.Height
+        ? -1 : (int)((long)point.X * width / surface.Width);
+
+    internal static Rectangle Fit(Rectangle area, int width, int height, bool dock)
+    {
+        int size = Math.Clamp(area.Width - (dock ? 0 : 48), 1, width);
+        int h = Math.Min(Math.Max(1, area.Height), Math.Max(46, size * height / width));
+        return new Rectangle(area.Left + (area.Width - size) / 2, area.Bottom - h, size, h);
+    }
+    bool Place()
+    {
+        Screen? screen = target == null ? Screen.PrimaryScreen :
+            Screen.AllScreens.FirstOrDefault(s => s.DeviceName == target);
+        if (screen == null) return false;
+        var area = screen.WorkingArea;
+        if (lastArea == area) return true;
+        lastArea = area;
+        var bounds = Fit(area, canvasWidth, canvasHeight, target != null);
+        ClientSize = bounds.Size;
+        Location = target != null ? bounds.Location :
+            new Point(area.Left + (area.Width - Width) / 2, Math.Max(area.Top, area.Bottom - Height - 18));
+        return true;
+    }
+
+    public DesktopBar(int width, int height, ConcurrentQueue<TouchEventArgs> input, bool smoke, string? screenId)
+    {
+        target = screenId;
+        canvasWidth = width;
+        canvasHeight = height;
         if (smoke) Enabled = false;
         Text = "HaloDeck   •   Desktop";
-        FormBorderStyle = FormBorderStyle.FixedSingle;
+        FormBorderStyle = target == null ? FormBorderStyle.FixedSingle : FormBorderStyle.None;
+        ShowInTaskbar = target == null;
         MaximizeBox = false;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         TopMost = true;
         StartPosition = FormStartPosition.Manual;
-        var area = Screen.PrimaryScreen!.WorkingArea;
-        int size = Math.Min(width, area.Width - 48);
-        ClientSize = new Size(size, Math.Max(46, size * height / width));
-        Location = new Point(area.Left + (area.Width - Width) / 2, area.Bottom - Height - 18);
+        if (!Place()) throw new IOException("Display unavailable");
         Controls.Add(panel);
         bool held = false;
-        int last = 0;
         void Send(MouseEventArgs e, TouchEventType type)
         {
-            last = Math.Clamp(e.X * width / Math.Max(1, panel.Width), 0, width - 1);
-            input.Enqueue(new TouchEventArgs(last, height / 2, type));
+            int x = Map(e.Location, panel.ClientSize, width);
+            if (x == -1) held = false;
+            input.Enqueue(new TouchEventArgs(x, height / 2, type));
         }
         panel.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) { held = true; Send(e, TouchEventType.TouchDown); } };
         panel.MouseMove += (_, e) => { if (held) Send(e, TouchEventType.TouchMove); };
         panel.MouseUp += (_, e) => { if (held && e.Button == MouseButtons.Left) { held = false; Send(e, TouchEventType.TouchUp); } };
+        panel.MouseCaptureChanged += (_, _) =>
+        {
+            if (!held || panel.Capture) return;
+            held = false;
+            input.Enqueue(new TouchEventArgs(-1, 0, TouchEventType.TouchUp));
+        };
         Show();
     }
     public bool PaintFrame(Bitmap image)
     {
-        if (IsDisposed)
-            return false;
+        if (IsDisposed) return false;
+        if (target != null && Environment.TickCount64 >= nextCheck)
+        {
+            nextCheck = Environment.TickCount64 + 1000;
+            if (!Place()) return false;
+        }
         panel.Image = image;
         panel.Invalidate();
         Application.DoEvents();

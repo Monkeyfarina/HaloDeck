@@ -23,7 +23,7 @@ class HaloDeck
         if (!embedded)
         {
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
-            if (args.Contains("--meeting-preview")) { MeetingBar.Preview(); return 0; }
+            if (args.Contains("--meeting-preview")) { MeetingBar.Preview(args.Contains("--wide")); return 0; }
             if (args.Contains("--prepare") || args.Contains("--verify-build"))
                 return HardwareSetup.Run(args.Contains("--verify-build"));
             if (args.Contains("--installed"))
@@ -64,11 +64,20 @@ class HaloDeck
             bool quitting = false;
             if (tray != null)
                 tray.ContextMenuStrip!.Items.Add(UiLanguage.T("Esci", "Quit"), null, (_, _) => quitting = true);
-            int w = dev?.Width ?? 2008, h = dev?.Height ?? 60;
-            if (w < 1800 || h != 60)
-                throw new Exception("Unexpected dimensions");
-            using var window = desktop ? new DesktopBar(w, h, q, smoke) : null;
-            using var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            bool modelNeedsEscape = !test && (!desktop || !embedded) &&
+                TouchBarProfile.Identify(TouchBarProfile.ReadModel(), PanelBinding.Unknown, false).Wide;
+            bool wide = args.Contains("--wide") || modelNeedsEscape;
+            int frameWidth = dev?.Width ?? (wide ? BarLayout.Wide : BarLayout.Compact);
+            int h = dev?.Height ?? BarLayout.Height;
+            var layout = new BarLayout(frameWidth, h, modelNeedsEscape);
+            int w = layout.ContentWidth;
+            int target = Array.IndexOf(args, "--display");
+            string? screenId = target >= 0 ? args.ElementAtOrDefault(target + 1) : null;
+            if (smoke && args.Contains("--dock")) screenId = Screen.PrimaryScreen!.DeviceName;
+            using var window = desktop ? new DesktopBar(frameWidth, h, q, smoke, screenId) : null;
+            using var content = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            using var wideFrame = layout.Origin == 0 ? null : new Bitmap(frameWidth, h, PixelFormat.Format32bppArgb);
+            var bmp = wideFrame ?? content;
             using var font = new Font("Segoe UI Semibold", 24, FontStyle.Regular, GraphicsUnit.Pixel);
             using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             Color[][] palettes ={
@@ -166,6 +175,7 @@ class HaloDeck
                 if (dev != null && !dev.Ready(link))
                 {
                     link?.Offline();
+                    layout.Cancel();
                     callBar.Cancel();
                     down = -1;
                     drag = 0;
@@ -188,6 +198,7 @@ class HaloDeck
                     down = -1;
                     drag = 0;
                     q.Clear();
+                    layout.Cancel();
                     callBar.Cancel();
                     if (fn.Active) dev?.WakeForFn();
                     Log(fn.Active ? "Fn down" : "Fn up");
@@ -197,6 +208,7 @@ class HaloDeck
                 if (!test && !fn.Active && (lastCall != call?.Id || (background && !wasBackground) || (page == 10 && call == null)))
                 {
                     if (drag == 2) browser.Dispose();
+                    layout.Cancel();
                     callBar.Cancel();
                     down = -1;
                     drag = back = 0;
@@ -247,16 +259,28 @@ class HaloDeck
                 }
                 if (drag != 4)
                     strip.Step();
-                while (q.TryDequeue(out var e))
+                while (q.TryDequeue(out var raw))
                 {
-                    if (dev != null && dev.WakeOnly(e.TouchEventType))
+                    if (dev != null && dev.WakeOnly(raw.TouchEventType))
+                    {
+                        layout.Cancel();
+                        callBar.Cancel();
+                        down = -1;
+                        drag = 0;
+                        browser.Dispose();
+                        continue;
+                    }
+                    var action = layout.Route(raw.X, raw.TouchEventType);
+                    if (action != BarAction.Content)
                     {
                         callBar.Cancel();
                         down = -1;
                         drag = 0;
+                        browser.Dispose();
+                        if (action == BarAction.Escape && !test) { Press(0x1B); touches++; }
                         continue;
                     }
-                    if (e.X < 0 || e.X >= w) { callBar.Cancel(); down = -1; drag = 0; browser.Dispose(); continue; }
+                    var e = layout.Origin == 0 ? raw : new TouchEventArgs(raw.X - layout.Origin, raw.Y, raw.TouchEventType);
                     if (page == 10 && call != null)
                     {
                         callBar.Touch(call, e.TouchEventType, e.X, w, tick, v => { if (sound.Level >= 0) sound.Set(v); });
@@ -531,7 +555,7 @@ class HaloDeck
                     browser.Update();
                 else
                     browser.Dispose();
-                using (var g = Graphics.FromImage(bmp))
+                using (var g = Graphics.FromImage(content))
                 {
                     g.Clear(Color.Black);
                     g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -808,12 +832,16 @@ class HaloDeck
                             }
                     using var line = new LinearGradientBrush(new Point(0, 0), new Point(w, 0), C(0), C(2));
                 }
+                if (wideFrame != null) layout.Compose(wideFrame, content);
                 if (window != null)
                 {
                     if (!window.PaintFrame(bmp))
                         break;
                     if (frame % 30 == 0)
-                        Log("Desktop frame=" + frame);
+                    {
+                        link?.Online($"Desktop {frameWidth}x{h} frame={frame} favorites={fav.Tiles.Length}");
+                        if (frame % 150 == 0) Log("Desktop frame=" + frame);
+                    }
                     if (frame >= 4 && smoke)
                         break;
                     Thread.Sleep(drag == 0 ? 41 : 12);
@@ -829,13 +857,13 @@ class HaloDeck
                     bmp.Save("panel5.png", ImageFormat.Png);
                 if (test)
                     bmp.Save("panel" + page + (page == 5 ? "-" + (int)track.Position : "") + ".png", ImageFormat.Png);
-                var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+                var data = bmp.LockBits(new Rectangle(0, 0, frameWidth, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
                 try
                 {
                     unsafe
                     {
                         byte* px = (byte*)data.Scan0;
-                        for (int j = 0; j < w * h * 4; j += 4)
+                        for (int j = 0; j < frameWidth * h * 4; j += 4)
                         {
                             byte tmp = px[j];
                             px[j] = px[j + 2];
@@ -844,12 +872,12 @@ class HaloDeck
                     }
                     if (test)
                     {
-                        byte[] buf = new byte[w * h * 4];
+                        byte[] buf = new byte[frameWidth * h * 4];
                         Marshal.Copy(data.Scan0, buf, 0, buf.Length);
-                        UsbIpTouchBarTransport.BuildFrame(buf, w, h, 1);
+                        UsbIpTouchBarTransport.BuildFrame(buf, frameWidth, h, 1);
                     }
                     else
-                        if (!dev!.SubmitRgbaFrame(data.Scan0, w * h * 4))
+                        if (!dev!.SubmitRgbaFrame(data.Scan0, frameWidth * h * 4))
                         {
                             link?.Offline();
                             continue;
@@ -874,7 +902,7 @@ class HaloDeck
                 if (frame % 30 == 0 || link?.Status == "" || lastFavorites != fav.Tiles.Length)
                 {
                     bool newlyConnected = link?.Status == "";
-                    var state = $"Live {w}x{h} frame={frame} touches={touches} page={page} screen={display.Level} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}";
+                    var state = $"Live {frameWidth}x{h} frame={frame} touches={touches} page={page} screen={display.Level} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}";
                     link?.Online(state);
                     if (newlyConnected || frame % 150 == 0 || lastFavorites != fav.Tiles.Length) Log(state);
                     lastFavorites = fav.Tiles.Length;

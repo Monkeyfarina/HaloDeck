@@ -9,6 +9,10 @@ Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La ver
 3. Apri **Trackpad** per regolare i gesti. Uno scorrimento orizzontale lungo con due dita invia Indietro o Avanti alle app compatibili. I browser con gesti nativi sono esclusi.
 4. In **HaloDeck** scegli **Anteprima** per provare la barra sullo schermo. Per usare la Touch Bar fisica chiudi prima l’anteprima e gli altri gestori della barra.
 
+## In sviluppo · 0.10.0
+
+La [guida alla compatibilità Windows](WINDOWS-COMPATIBILITY.md) elenca i profili MacBook Pro, la barra larga con Esc e la scelta dello schermo da **Win+A → HaloDeck**. Il download in alto resta la beta 0.9.0.
+
 ## Riunioni su Touch Bar e Win+A
 
 ![Anteprima della Touch Bar con una chiamata Webex simulata](meeting.png)

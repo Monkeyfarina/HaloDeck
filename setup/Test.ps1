@@ -11,6 +11,12 @@ function Invoke-SuiteTest([string]$File, [string]$Arguments, [int]$Seconds = 120
     if (!$process.WaitForExit($Seconds * 1000)) { throw "Timeout running $File $Arguments" }
     if ($process.ExitCode -ne $Expected) { throw "$File $Arguments failed with exit code $($process.ExitCode)" }
 }
+function Assert-PanelImage([string]$File, [int]$Width) {
+    $image = [System.Drawing.Image]::FromFile($File)
+    try {
+        if ($image.Width -ne $Width -or $image.Height -ne 60) { throw "Incorrect image size for $File" }
+    } finally { $image.Dispose() }
+}
 
 foreach ($lang in 'en','it') {
     Invoke-SuiteTest $exe "/S /LANG=$lang /D=$dir"
@@ -19,6 +25,9 @@ foreach ($lang in 'en','it') {
         if (!(Test-Path -LiteralPath "$dir\$path")) { throw "Missing $path" }
     }
     if (Test-Path -LiteralPath "$dir\HidSharp.dll") { throw 'Unexpected hardware payload' }
+    foreach ($path in 'Source\TouchBarProfile.cs','Source\BarLayout.cs','WINDOWS-COMPATIBILITY.md') {
+        if (!(Test-Path -LiteralPath "$dir\$path")) { throw "Missing $path" }
+    }
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--test-swipe'
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--self-test'
     if(Test-Path "$dir\preview.png"){Move-Item "$dir\preview.png" "$dir\previous-preview.png"}
@@ -32,12 +41,24 @@ foreach ($lang in 'en','it') {
     Copy-Item "$dir\meeting.png" "$dir\bar-$lang.png"
     Invoke-SuiteTest "$dir\HaloDeck.exe" '--test'
     if ((Get-Content "$dir\status.txt" -Raw) -notmatch "Offline OK lang=$lang") { throw 'Renderer test failed' }
+    Assert-PanelImage "$dir\panel3.png" 2008
+    Assert-PanelImage "$dir\meeting.png" 2008
+    Invoke-SuiteTest "$dir\HaloDeck.exe" '--test --wide'
+    if ((Get-Content "$dir\status.txt" -Raw) -notmatch "Offline OK lang=$lang") { throw 'Wide renderer test failed' }
+    Invoke-SuiteTest "$dir\HaloDeck.exe" '--meeting-preview --wide'
+    foreach ($page in 'panel0','panel3','panel5','panel9','meeting') {
+        Assert-PanelImage "$dir\$page.png" 2170
+    }
+    Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview --t1-demo 1'
+    Copy-Item "$dir\preview.png" "$dir\t1-$lang.png"
     Invoke-SuiteTest "$dir\FnSetup.exe" '--check'
     Invoke-SuiteTest "$dir\FnSetup.exe" '--invalid' -Expected 2
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview 99' -Expected 2
     Write-Host "Passed $lang"
 }
 Invoke-SuiteTest "$dir\HaloDeck.exe" '--desktop --smoke-desktop'
+Invoke-SuiteTest "$dir\HaloDeck.exe" '--desktop --smoke-desktop --dock --wide'
+Invoke-SuiteTest "$dir\HaloDeck.exe" '--desktop --smoke-desktop --display unavailable' -Expected 1
 if ($VerifyHardware) {
     Invoke-SuiteTest "$dir\HaloDeck.exe" '--verify-build' 1500
     Write-Host 'Hardware build and offline tests passed'

@@ -15,6 +15,10 @@ Press **Win+A**. FarinaBook opens beside Quick Settings and hides when you dismi
 | **Keyboard, microphone and camera** | Adjust supported keyboard lighting, mute the default mic or change camera availability with Windows confirmation. |
 | **Power and settings** | Check battery and power plan, edit screen and sleep timers, open audio, display and network controls. |
 
+## In development · 0.10.0
+
+The [Windows compatibility guide](docs/WINDOWS-COMPATIBILITY.md) lists MacBook Pro profiles, the wide Touch Bar layout with Esc and the new display selector in **Win+A → HaloDeck**. The download above remains the 0.9.0 beta.
+
 ## New in 0.9.0 beta
 
 ![Meeting Mode on the Touch Bar with a simulated Webex call](docs/meeting.png)

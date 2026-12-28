@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
-using Microsoft.Win32;
 
 static class HardwareSetup
 {
@@ -15,7 +14,7 @@ static class HardwareSetup
     static readonly bool Italian = UiLanguage.Italian;
     static string T(string it, string en) => Italian ? it : en;
 
-    internal const string Version = "0.9.0";
+    internal const string Version = "0.10.0";
     internal static bool Installed(string directory)
     {
         try
@@ -28,27 +27,22 @@ static class HardwareSetup
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    static bool Prepared()
-    {
-        using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB\VID_05AC&PID_8302");
-        if (root == null)
-            return false;
-        foreach (var name in root.GetSubKeyNames())
-        {
-            using var key = root.OpenSubKey(name);
-            if (string.Equals(key?.GetValue("Service") as string, "VBoxUSB", StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
-    }
-
     public static int Run(bool check)
     {
         using var mutex = new Mutex(true, @"Local\HaloDeckHardwareSetup", out var first);
         if (!first)
             return 2;
-        if (!check && !Prepared())
+        var profile = check ? TouchBarProfile.Unknown : TouchBarProfile.Read();
+        if (!check && !profile.CanPrepare)
         {
+            if (profile.Family == MacFamily.T1 || profile.Family == MacFamily.NoBar ||
+                profile.Binding != PanelBinding.OtherDriver)
+            {
+                MessageBox.Show(profile.Summary(Italian) + Environment.NewLine +
+                    T("Usa HaloDeck Desktop da Win+A. La preparazione USB è disponibile solo per un singolo display T2 compatibile.",
+                      "Use HaloDeck Desktop in Win+A. USB setup requires one compatible T2 display."), "HaloDeck");
+                return 2;
+            }
             if (MessageBox.Show(T("La Touch Bar richiede una configurazione USB/IP separata. Il driver Apple non è stato modificato. Puoi usare HaloDeck Desktop dal menu Start. Aprire la guida?",
                 "This Touch Bar needs separate USB/IP setup. The Apple driver was left unchanged. HaloDeck Desktop is available in Start. Open the guide?"), "HaloDeck", MessageBoxButtons.YesNo) == DialogResult.Yes)
                 Process.Start(new ProcessStartInfo(Guide) { UseShellExecute = true });

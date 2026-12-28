@@ -71,6 +71,9 @@ partial class FarinaBook : Window
     int page;
     string status = "", plan = "—", display = "—", cpu = "—", gpu = "—", model = "—", ram = "—", level = "—";
     bool fn, live, wifi, busy;
+    TouchBarProfile hardware = TouchBarProfile.Unknown;
+    string selectedDisplay = "";
+    static TouchBarProfile previewProfile;
     int speed;
     string[] labels
     {
@@ -441,6 +444,50 @@ partial class FarinaBook : Window
             Click(r, action, title);
         }
     }
+    async void ToggleDesktop(string screen)
+    {
+        if (preparing) return;
+        if (HaloEngine.DesktopOpen) HaloEngine.CloseDesktop();
+        else HaloEngine.OpenDesktop(screen, hardware.Wide);
+        Draw();
+        await Task.Delay(350);
+        if (IsVisible && page == 1) Draw();
+    }
+
+    void PanelControls()
+    {
+        if (hardware.Model.Length != 0) Row(T("Modello", "Model"), hardware.Model);
+        if (HaloEngine.Physical)
+        {
+            string size = Regex.Match(status, @"^Live (\d+x\d+) ").Groups[1].Value;
+            Row("Touch Bar", live ? size.Replace("x", " × ") : hardware.Summary(!en));
+            Row(T("Preferiti", "Favorites"), live ? T("Gestisci app", "Manage apps") + " (" + Field("favorites") + ")" : "—", live ? (Action)Favorites : null);
+            Row(T("Riconnetti Touch Bar", "Reconnect Touch Bar"), T("Riprova", "Retry"), () => { HaloEngine.Reconnect(); live = false; Draw(); });
+            Row(T("Tasto Fn fisico", "Physical Fn key"), active(fn));
+            Range(T("Luce tastiera", "Keyboard backlight"), keyboard, 0, 100, SetKeyboard);
+            return;
+        }
+
+        bool open = HaloEngine.DesktopOpen;
+        bool guide = hardware.Binding == PanelBinding.OtherDriver && hardware.Family == MacFamily.T2;
+        if (!open && (hardware.CanPrepare || guide))
+            Row("Touch Bar · T2", guide ? T("Guida", "Guide") : T("Configura", "Set up"), Prepare);
+        else Row("Touch Bar", hardware.Summary(!en));
+        var screens = F.Screen.AllScreens;
+        int index = Array.FindIndex(screens, s => s.DeviceName == selectedDisplay);
+        if (index < 0) index = Array.FindIndex(screens, s => s.Primary);
+        if (index < 0) return;
+        var screen = screens[index];
+        string[] labels = Array.ConvertAll(screens, s => s.DeviceName.Replace(@"\\.\DISPLAY", "") + " · " + s.Bounds.Width + " px");
+        if (!open && screens.Length > 1)
+            Choices(T("Schermo", "Display"), labels, index, i => { selectedDisplay = screens[i].DeviceName; Draw(); });
+        else Row(T("Schermo", "Display"), labels[index]);
+        Toggle("HaloDeck Desktop", open, () => ToggleDesktop(screen.DeviceName));
+        if (open) Row(T("Preferiti", "Favorites"), T("Gestisci app", "Manage apps"), Favorites);
+        else if (HaloEngine.DesktopFailed)
+            Row("HaloDeck", T("Avvio non riuscito", "Could not start"));
+    }
+
     void Detail()
     {
         ry = 57;
@@ -453,18 +500,7 @@ partial class FarinaBook : Window
                 Range(labels[9], keyboard, 0, 100, SetKeyboard);
                 break;
             case 1:
-                if (!HaloEngine.Physical)
-                {
-                    Row("Touch Bar", T("Configura", "Set up"), Prepare);
-                    Row("HaloDeck Desktop", T("Anteprima", "Preview"), () => Process.Start(IO.Combine(HaloEngine.Root, "HaloDeck.exe"), "--installed --desktop"));
-                    break;
-                }
-                Row("Touch Bar", live ? T("Connessa", "Connected") : T("Riprova", "Retry"), live ? null : (Action)HaloEngine.Reconnect);
-                Row(T("Preferiti", "Favorites"), live ? T("Gestisci app", "Manage apps") + " (" + Field("favorites") + ")" : "—", live ? (Action)Favorites : null);
-                if (live)
-                    Row(T("Riconnetti Touch Bar", "Reconnect Touch Bar"), "›", () => { HaloEngine.Reconnect(); live = false; Draw(); });
-                Row(T("Tasto Fn fisico", "Physical Fn key"), active(fn));
-                Range(T("Luce tastiera", "Keyboard backlight"), keyboard, 0, 100, SetKeyboard);
+                PanelControls();
                 break;
             case 2:
                 if (testing || swipe?.Ready == true)
@@ -531,7 +567,7 @@ partial class FarinaBook : Window
                 Row(T("Lingua", "Language"), en ? "English" : "Italiano");
                 foreach (int p in new[] { 3, 4, 5 })
                     Row(labels[p], "›", () => Navigate(p));
-                Row(T("Versione", "Version"), "FarinaBook 0.9.0  ·  " + T("Anteprima", "Preview"));
+                Row(T("Versione", "Version"), "FarinaBook " + HardwareSetup.Version + "  ·  " + T("Anteprima", "Preview"));
                 Row(T("Modello", "Model"), model);
                 Row(T("Esci da FarinaBook", "Quit FarinaBook"), T("Ferma barra e gesti", "Stops bar and gestures"), () => Close());
                 break;
@@ -588,6 +624,8 @@ partial class FarinaBook : Window
             {
                 status = HaloEngine.Status;
                 live = status.StartsWith("Live ", StringComparison.Ordinal);
+                if (first || page == 1 && !live && !HaloEngine.DesktopOpen)
+                    hardware = previewProfile ?? TouchBarProfile.Read();
                 if (first)
                 {
                     model = Query(@"root\cimv2", "Win32_ComputerSystem", "Model");
@@ -695,7 +733,7 @@ partial class FarinaBook : Window
     bool restart, preparing;
     async void Prepare()
     {
-        if (preparing)
+        if (preparing || HaloEngine.DesktopOpen)
             return;
         preparing = true;
         try
@@ -726,6 +764,11 @@ partial class FarinaBook : Window
             Environment.ExitCode = MeetingBridge.Register(args[0]=="--unregister-meetings");
             return;
         }
+        if (args.Length == 1 && args[0] == "--compatibility")
+        {
+            Console.WriteLine(TouchBarProfile.Read().Report());
+            return;
+        }
         if (args.Contains("--self-test"))
         {
             Environment.ExitCode = Regression();
@@ -743,6 +786,7 @@ partial class FarinaBook : Window
         en = args.Contains("--en") || (!args.Contains("--it") && !UiLanguage.Italian);
         if (testing)
         {
+            if (args.Contains("--t1-demo")) previewProfile = TouchBarProfile.Identify("MacBookPro14,3", PanelBinding.Missing, false);
             if (args.Contains("--meeting-demo")) Meeting.Current=CallState.Sample;
             if (previewPage < 0 || previewPage > 10) { Environment.ExitCode = 2; return; }
             new Application().Run(new FarinaBook());
