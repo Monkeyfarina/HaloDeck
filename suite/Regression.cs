@@ -31,6 +31,16 @@ partial class FarinaBook
         }
         var unrecognized = TouchBarProfile.Identify("MacBookPro15,123-private", PanelBinding.Missing, false);
         require(unrecognized.Family == MacFamily.Unknown && !unrecognized.Wide && !unrecognized.Report().Contains("private"), "exact model and redaction");
+        require(!TouchBarProfile.Identify(null,PanelBinding.VBoxUsb,true).CanPrepare &&
+            !TouchBarProfile.Identify("MacBookPro15,12",PanelBinding.VBoxUsb,true).CanPrepare,"unknown model fails closed");
+        using (var json = System.Text.Json.JsonDocument.Parse(unrecognized.Report()))
+        {
+            var root = json.RootElement;
+            require(root.GetProperty("model").GetString()=="Unknown" &&
+                root.GetProperty("version").GetString()==HardwareSetup.Version &&
+                root.GetProperty("physicalTest").GetString()=="Not run" &&
+                root.EnumerateObject().Count()==8,"diagnostics fields");
+        }
         require(TouchBarProfile.BindingFor(0,0) == PanelBinding.Missing && TouchBarProfile.BindingFor(1,0) == PanelBinding.OtherDriver &&
             TouchBarProfile.BindingFor(2,1) == PanelBinding.Multiple && TouchBarProfile.BindingFor(1,1) == PanelBinding.VBoxUsb, "one live display");
 
@@ -39,16 +49,42 @@ partial class FarinaBook
         require(compact.Origin == 0 && compact.Route(0, down) == BarAction.Content && compact.Route(2007, up) == BarAction.Content, "physical Esc");
         var wide = new BarLayout(2170, 60);
         require(wide.Origin == 162 && wide.ContentWidth == 2008 && wide.Route(100, up) == BarAction.Cancel, "ignore orphan Esc release");
-        require(wide.Route(0, down) == BarAction.Cancel && wide.Held && wide.Route(120, move) == BarAction.Cancel &&
-            wide.Route(161, up) == BarAction.Escape && !wide.Held && wide.Route(161, up) == BarAction.Cancel, "Esc once on release");
+        require(wide.Route(0, down, 1, 50) == BarAction.Cancel && wide.Held && wide.Route(120, move, 1, 80) == BarAction.Cancel &&
+            wide.Route(161, up, 1, 95) == BarAction.Escape && !wide.Held && wide.Route(161, up, 1, 110) == BarAction.Cancel, "Esc once on release");
+        wide.Route(25,down,1,100);
+        require(wide.Route(25,up,2,200) == BarAction.Cancel,"Esc cannot cross windows");
+        wide.Route(25,down,1,100);
+        require(wide.Route(25,up,1,6000) == BarAction.Cancel,"stale Esc after sleep");
+        wide.Route(25,down);
+        require(wide.Route(25,up) == BarAction.Cancel,"no foreground target");
         require(wide.Route(162, down) == BarAction.Content && wide.Route(2169, up) == BarAction.Content, "first and last control");
-        wide.Route(161, down);
-        require(wide.Route(162, move) == BarAction.Cancel && wide.Route(161, up) == BarAction.Cancel, "slide out of Esc");
+        wide.Route(161, down,1);
+        require(wide.Route(162, move,1) == BarAction.Cancel && wide.Route(161, up,1) == BarAction.Cancel, "slide out of Esc");
         wide.Route(2111, down);
         require(wide.Route(80, up) == BarAction.Cancel, "slide into Esc");
-        wide.Route(80, down);
+        wide.Route(80, down,1);
         wide.Cancel();
-        require(wide.Route(80, up) == BarAction.Cancel, "Fn or wake during Esc");
+        require(wide.Route(80, up,1) == BarAction.Cancel, "Fn or wake during Esc");
+        require(!BarLayout.AcceptFrame(-1,0,false) && !BarLayout.AcceptFrame(0,5,false) &&
+            !BarLayout.AcceptFrame(10,10,true) && BarLayout.AcceptFrame(10,10,false),"discard old page and closing input");
+        var buffer = new System.Collections.Concurrent.ConcurrentQueue<WindowsTouchBar.Events.TouchEventArgs>();
+        var pointer = new DesktopPointer(buffer,60);
+        pointer.Send(100,down);
+        pointer.Send(100,up);
+        pointer.LostCapture();
+        require(buffer.Count==2 && buffer.Last().X==100,"normal capture release");
+        pointer.Send(50,down);
+        pointer.Reset();
+        pointer.Send(2000,up);
+        require(buffer.Count==1 && buffer.Single().X==-1,"display geometry changed during tap");
+        pointer.Send(80,down);
+        pointer.LostCapture();
+        pointer.Send(60,up);
+        require(buffer.Count==1 && buffer.Single().X==-1,"capture lost during tap");
+        pointer.Send(1900,down);
+        pointer.Send(-1,move);
+        pointer.Send(1900,up);
+        require(buffer.Count==1 && buffer.Single().X==-1,"leaving surface cancels long press");
         wide.Route(2100, down);
         require(wide.Route(-1, move) == BarAction.Cancel && wide.Route(2121, up) == BarAction.Cancel &&
             wide.Route(2170, down) == BarAction.Cancel, "pointer capture lost");

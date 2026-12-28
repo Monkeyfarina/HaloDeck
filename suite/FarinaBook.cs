@@ -454,6 +454,22 @@ partial class FarinaBook : Window
         if (IsVisible && page == 1) Draw();
     }
 
+    async void ShowCompatibility()
+    {
+        if (testing) return;
+        try
+        {
+            var report = await Task.Run(() => TouchBarProfile.Read().Report());
+            var note = T("Il controllo è locale. Vuoi copiare il riepilogo negli appunti per condividerlo tu su GitHub?",
+                "This check runs locally. Copy the summary to your clipboard to share it yourself on GitHub?");
+            if (MessageBox.Show(report + Environment.NewLine + Environment.NewLine + note,
+                "FarinaBook · " + T("Compatibilità", "Compatibility"), MessageBoxButton.YesNo,
+                MessageBoxImage.Information, MessageBoxResult.No) == MessageBoxResult.Yes)
+                Clipboard.SetText(report);
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, Brand); }
+    }
+
     void PanelControls()
     {
         if (hardware.Model.Length != 0) Row(T("Modello", "Model"), hardware.Model);
@@ -465,6 +481,7 @@ partial class FarinaBook : Window
             Row(T("Riconnetti Touch Bar", "Reconnect Touch Bar"), T("Riprova", "Retry"), () => { HaloEngine.Reconnect(); live = false; Draw(); });
             Row(T("Tasto Fn fisico", "Physical Fn key"), active(fn));
             Range(T("Luce tastiera", "Keyboard backlight"), keyboard, 0, 100, SetKeyboard);
+            Row(T("Compatibilità", "Compatibility"), T("Diagnosi locale", "Local check"), ShowCompatibility);
             return;
         }
 
@@ -476,7 +493,11 @@ partial class FarinaBook : Window
         var screens = F.Screen.AllScreens;
         int index = Array.FindIndex(screens, s => s.DeviceName == selectedDisplay);
         if (index < 0) index = Array.FindIndex(screens, s => s.Primary);
-        if (index < 0) return;
+        if (index < 0)
+        {
+            Row(T("Compatibilità", "Compatibility"), T("Diagnosi locale", "Local check"), ShowCompatibility);
+            return;
+        }
         var screen = screens[index];
         string[] labels = Array.ConvertAll(screens, s => s.DeviceName.Replace(@"\\.\DISPLAY", "") + " · " + s.Bounds.Width + " px");
         if (!open && screens.Length > 1)
@@ -486,6 +507,7 @@ partial class FarinaBook : Window
         if (open) Row(T("Preferiti", "Favorites"), T("Gestisci app", "Manage apps"), Favorites);
         else if (HaloEngine.DesktopFailed)
             Row("HaloDeck", T("Avvio non riuscito", "Could not start"));
+        Row(T("Compatibilità", "Compatibility"), T("Diagnosi locale", "Local check"), ShowCompatibility);
     }
 
     void Detail()
@@ -769,6 +791,24 @@ partial class FarinaBook : Window
             Console.WriteLine(TouchBarProfile.Read().Report());
             return;
         }
+        if (args.Length == 1 && args[0] == "--test-desktop")
+        {
+            var dir = Directory.CreateTempSubdirectory("FarinaBook-desktop-");
+            string original = Environment.CurrentDirectory;
+            try
+            {
+                Directory.SetCurrentDirectory(dir.FullName);
+                Environment.ExitCode = HaloEngine.TestDesktop() ? 0 : 1;
+            }
+            finally
+            {
+                HaloEngine.Stop();
+                Directory.SetCurrentDirectory(original);
+                File.Delete(IO.Combine(dir.FullName, "status.txt"));
+                dir.Delete();
+            }
+            return;
+        }
         if (args.Contains("--self-test"))
         {
             Environment.ExitCode = Regression();
@@ -799,7 +839,8 @@ partial class FarinaBook : Window
                 signal.Set();
             return;
         }
-        if (!HaloEngine.Physical && HaloEngine.Prepared)
+        if (!HaloEngine.Physical && HaloEngine.Prepared &&
+            TouchBarProfile.Identify(TouchBarProfile.ReadModel(), PanelBinding.Unknown, false).Family == MacFamily.T2)
         {
             signal.Dispose();
             var child = new ProcessStartInfo(HaloEngine.HardwareExe);

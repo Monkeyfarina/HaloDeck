@@ -1,4 +1,4 @@
-# FarinaBook 0.10.0 preview · Windows 11 x64
+# FarinaBook 0.10.0 experimental beta · Windows 11 x64
 
 [Italiano](#italiano) · [English](#english)
 
@@ -22,13 +22,13 @@ Questa modalità usa un monitor riconosciuto da Windows. I dispositivi con proto
 
 Il percorso hardware richiede una configurazione USB/IP preesistente. L'installer non cambia i driver. Non associare l'iBridge T1 `05ac:8600` al driver del display T2. Vedi [HARDWARE.md](HARDWARE.md). Una reinstallazione richiede di ricompilare il modulo hardware. Mantieni disponibile la versione funzionante fino alla verifica sul tuo Mac.
 
-**Diagnosi locale.** Nella cartella di installazione, il comando PowerShell seguente restituisce un riepilogo senza numeri di serie. Non apre la barra né cambia le impostazioni. Se il modello non è nel catalogo, il campo `model` vale `Unknown`.
+**Diagnosi locale.** In **Win+A → HaloDeck → Compatibilità** puoi vedere il riepilogo e scegliere se copiarlo. Non viene inviato nulla. Puoi anche eseguire il comando PowerShell seguente nella cartella di installazione. Il comando esclude i numeri di serie e non apre il display. Se il modello è sconosciuto o Windows non riesce a identificarlo, la preparazione USB rimane disattivata.
 
 ```powershell
 .\FarinaBook.exe --compatibility | Out-String
 ```
 
-Per una prova reale annota modello, risoluzione e risultato. Prova il primo e l'ultimo comando, Esc se presente, Fn e ritorno alla pagina precedente, i due estremi del volume e la riapertura del coperchio. Condividi solo il riepilogo e l'esito delle prove.
+[Segnala il risultato su GitHub](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md), anche se tutto funziona. Indica se hai provato la barra fisica o la versione desktop. Se puoi, prova Esc, Fn, il ritorno alla pagina precedente, un piccolo spostamento del volume e la riapertura del coperchio. Ripristina il volume iniziale. Il campo `physicalTest` descrive il controllo automatico. Annota a parte l'esito della prova manuale. Evita log, percorsi personali e numeri di serie.
 
 ## English
 
@@ -40,7 +40,9 @@ Open **Win+A → HaloDeck**. The table above lists the exact Intel MacBook Pro i
 
 The installer leaves drivers unchanged. See [HARDWARE.md](HARDWARE.md) for the existing USB/IP prerequisites. Never bind a T1 iBridge `05ac:8600` to the T2 display driver. Reinstalling requires a local rebuild of the hardware module. Keep your working version available until testing is complete.
 
-**Diagnostics.** Run the PowerShell command above from the installation directory. The report excludes serial numbers, uses `Unknown` for unrecognized models and does not open the panel or change settings. Check the first and last controls, virtual Esc if present, Fn press and release, both ends of the volume range and lid resume. Share only the report and the outcome.
+**Diagnostics.** Choose **Win+A → HaloDeck → Compatibility** to review and optionally copy the summary. Nothing is sent automatically. Alternatively, run the PowerShell command above from the installation directory. It excludes serial numbers and does not open the panel. Unrecognized or missing model identifiers disable physical setup.
+
+[Report results on GitHub](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md), including successes. Specify desktop or physical mode. If available, try Esc, Fn press and release, a small volume adjustment and lid resume. Restore the original volume. The `physicalTest` field refers to the automated check. Describe your manual results separately. Omit logs, personal paths and serial numbers.
 
 ## Riferimenti / References
 

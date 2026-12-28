@@ -35,8 +35,7 @@ static class HardwareSetup
         var profile = check ? TouchBarProfile.Unknown : TouchBarProfile.Read();
         if (!check && !profile.CanPrepare)
         {
-            if (profile.Family == MacFamily.T1 || profile.Family == MacFamily.NoBar ||
-                profile.Binding != PanelBinding.OtherDriver)
+            if (profile.Family != MacFamily.T2 || profile.Binding != PanelBinding.OtherDriver)
             {
                 MessageBox.Show(profile.Summary(Italian) + Environment.NewLine +
                     T("Usa HaloDeck Desktop da Win+A. La preparazione USB è disponibile solo per un singolo display T2 compatibile.",
@@ -165,6 +164,9 @@ static class HardwareSetup
             await Execute(Path.Combine(build, "FarinaBook.exe"), dir, "--self-test");
             if (check)
                 return;
+            if (!TouchBarProfile.Read().CanPrepare)
+                throw new IOException(T("La Touch Bar non è più disponibile. Riprova dopo la riconnessione.",
+                    "The Touch Bar is no longer available. Reconnect and try again."));
             Directory.CreateDirectory(Target);
             string marker = Path.Combine(Target, "ready.txt");
             File.Delete(marker);

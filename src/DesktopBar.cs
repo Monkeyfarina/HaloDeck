@@ -1,6 +1,30 @@
 using System.Collections.Concurrent;
 using WindowsTouchBar.Events;
 
+// Pointer events and the WinForms message pump run on the renderer thread.
+internal sealed class DesktopPointer(ConcurrentQueue<TouchEventArgs> input, int height)
+{
+    bool held;
+    internal void Reset()
+    {
+        held = false;
+        input.Clear();
+        input.Enqueue(new TouchEventArgs(-1, 0, TouchEventType.TouchUp));
+    }
+    internal void LostCapture()
+    {
+        if (held) Reset();
+    }
+    internal void Send(int x, TouchEventType type)
+    {
+        if (type == TouchEventType.TouchDown) held = true;
+        if (!held) return;
+        if (x < 0) { Reset(); return; }
+        if (type == TouchEventType.TouchUp) held = false;
+        input.Enqueue(new TouchEventArgs(x, height / 2, type));
+    }
+}
+
 // Use the Windows display and primary pointer, without claiming a USB device.
 // A tap should leave the target application (including the active call) focused.
 sealed class DesktopBar : Form
@@ -18,6 +42,7 @@ sealed class DesktopBar : Form
     }
     readonly Surface panel = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.StretchImage };
     readonly string? target;
+    readonly DesktopPointer pointer;
     readonly int canvasWidth, canvasHeight;
     long nextCheck;
     Rectangle lastArea;
@@ -29,6 +54,12 @@ sealed class DesktopBar : Form
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == WM_MOUSEACTIVATE) { m.Result = (IntPtr)MA_NOACTIVATE; return; }
+        if (m.Msg is 0x007E or 0x02E0) // WM_DISPLAYCHANGE, WM_DPICHANGED
+        {
+            pointer?.Reset();
+            nextCheck = 0;
+            lastArea = Rectangle.Empty;
+        }
         base.WndProc(ref m);
     }
     internal static int Map(Point point, Size surface, int width) =>
@@ -48,6 +79,7 @@ sealed class DesktopBar : Form
         if (screen == null) return false;
         var area = screen.WorkingArea;
         if (lastArea == area) return true;
+        if (!lastArea.IsEmpty) pointer.Reset();
         lastArea = area;
         var bounds = Fit(area, canvasWidth, canvasHeight, target != null);
         ClientSize = bounds.Size;
@@ -59,6 +91,7 @@ sealed class DesktopBar : Form
     public DesktopBar(int width, int height, ConcurrentQueue<TouchEventArgs> input, bool smoke, string? screenId)
     {
         target = screenId;
+        pointer = new DesktopPointer(input, height);
         canvasWidth = width;
         canvasHeight = height;
         if (smoke) Enabled = false;
@@ -71,28 +104,17 @@ sealed class DesktopBar : Form
         StartPosition = FormStartPosition.Manual;
         if (!Place()) throw new IOException("Display unavailable");
         Controls.Add(panel);
-        bool held = false;
-        void Send(MouseEventArgs e, TouchEventType type)
-        {
-            int x = Map(e.Location, panel.ClientSize, width);
-            if (x == -1) held = false;
-            input.Enqueue(new TouchEventArgs(x, height / 2, type));
-        }
-        panel.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) { held = true; Send(e, TouchEventType.TouchDown); } };
-        panel.MouseMove += (_, e) => { if (held) Send(e, TouchEventType.TouchMove); };
-        panel.MouseUp += (_, e) => { if (held && e.Button == MouseButtons.Left) { held = false; Send(e, TouchEventType.TouchUp); } };
-        panel.MouseCaptureChanged += (_, _) =>
-        {
-            if (!held || panel.Capture) return;
-            held = false;
-            input.Enqueue(new TouchEventArgs(-1, 0, TouchEventType.TouchUp));
-        };
+        int X(MouseEventArgs e) => Map(e.Location, panel.ClientSize, width);
+        panel.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) pointer.Send(X(e), TouchEventType.TouchDown); };
+        panel.MouseMove += (_, e) => pointer.Send(X(e), TouchEventType.TouchMove);
+        panel.MouseUp += (_, e) => { if (e.Button == MouseButtons.Left) pointer.Send(X(e), TouchEventType.TouchUp); };
+        panel.MouseCaptureChanged += (_, _) => { if (!panel.Capture) pointer.LostCapture(); };
         Show();
     }
     public bool PaintFrame(Bitmap image)
     {
         if (IsDisposed) return false;
-        if (target != null && Environment.TickCount64 >= nextCheck)
+        if ((target != null || lastArea.IsEmpty) && Environment.TickCount64 >= nextCheck)
         {
             nextCheck = Environment.TickCount64 + 1000;
             if (!Place()) return false;

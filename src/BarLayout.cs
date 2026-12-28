@@ -13,24 +13,33 @@ internal sealed class BarLayout
     internal int ContentWidth => Width-Origin;
     internal bool Held { get; private set; }
     bool cancelled = true;
+    IntPtr escapeTarget;
+    long escapeDown;
     internal BarLayout(int width,int height,bool needsEscape=false)
     {
         if(width is <1800 or >4096 || height!=Height) throw new ArgumentOutOfRangeException(nameof(width),"Invalid Touch Bar dimensions");
         Width=width;
         Origin=width==Wide || needsEscape ? Wide-Compact : 0;
     }
-    internal void Cancel() { Held=false; cancelled=true; }
-    internal BarAction Route(int x,TouchEventType type)
+    internal void Cancel() { Held=false; cancelled=true; escapeTarget=IntPtr.Zero; }
+    internal static bool AcceptFrame(int shownPage, int currentPage, bool stopping) =>
+        !stopping && shownPage == currentPage;
+    internal BarAction Route(int x,TouchEventType type,IntPtr target=default,long tick=0)
     {
         if (x<0 || x>=Width) { Cancel(); return BarAction.Cancel; }
         if(type==TouchEventType.TouchDown) {
             cancelled=false;
             Held=x<Origin;
+            if (Held) { escapeTarget=target; escapeDown=tick; }
         }
         if(cancelled || Held!=(x<Origin)) { Cancel(); return BarAction.Cancel; }
         if(!Held) {
             if (type==TouchEventType.TouchUp) cancelled=true;
             return BarAction.Content;
+        }
+        if (target==IntPtr.Zero || target!=escapeTarget || tick-escapeDown is <0 or >5000) {
+            Cancel();
+            return BarAction.Cancel;
         }
         if(type!=TouchEventType.TouchUp) return BarAction.Cancel;
         Cancel();

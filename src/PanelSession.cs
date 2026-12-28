@@ -16,7 +16,7 @@ sealed class PanelSession : NativeWindow, IDisposable
     readonly IntPtr lidHook, displayHook;
     readonly ConcurrentQueue<TouchEventArgs> queue;
     UsbIpTouchBarTransport? current;
-    bool closed, sleeping, dark, consume;
+    bool closed, sleeping, dark, consume, resetInput;
     int failed, generation, attempts;
     long reconnectAt, lastFrame, wakeUntil, checkAt;
     bool wakeOnConnect = true;
@@ -95,6 +95,7 @@ sealed class PanelSession : NativeWindow, IDisposable
     void Resume(string reason)
     {
         Note(reason);
+        resetInput = true;
         sleeping = false;
         dark = false;
         reconnectAt = Now + 850;
@@ -130,6 +131,7 @@ sealed class PanelSession : NativeWindow, IDisposable
                 {
                     bool before = dark;
                     dark = value == 0;
+                    if (before != dark) resetInput = true;
                     if (dark)
                     {
                         wakeUntil = 0;
@@ -166,11 +168,17 @@ sealed class PanelSession : NativeWindow, IDisposable
             }
             catch (IOException) { }
         }
-        if (closed || sleeping)
+        if (closed || sleeping || dark)
         {
             wakeUntil = 0;
             queue.Clear();
             Thread.Sleep(160);
+            return false;
+        }
+        if (resetInput)
+        {
+            resetInput = consume = false;
+            queue.Clear();
             return false;
         }
         if (current != null && (Volatile.Read(ref failed) != 0 || Now - lastFrame > 10000 || reconnectAt != 0))
@@ -182,6 +190,8 @@ sealed class PanelSession : NativeWindow, IDisposable
                 reconnectAt = Now + 1000;
                 wakeOnConnect = !dark;
             }
+            // Even an immediate reconnect must invalidate the previous gesture.
+            return false;
         }
         if (current == null)
         {

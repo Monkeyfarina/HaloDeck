@@ -10,7 +10,7 @@ internal sealed record TouchBarProfile(string Model, MacFamily Family, PanelBind
 {
     internal static readonly TouchBarProfile Unknown=new("",MacFamily.Unknown,PanelBinding.Unknown,false);
     internal bool Wide => Family==MacFamily.T1 || (Family==MacFamily.T2 && Model.StartsWith("MacBookPro15,",StringComparison.Ordinal));
-    internal bool CanPrepare => Binding==PanelBinding.VBoxUsb && Family is MacFamily.T2 or MacFamily.Unknown;
+    internal bool CanPrepare => Binding==PanelBinding.VBoxUsb && Family==MacFamily.T2;
 
     internal static TouchBarProfile Identify(string? model, PanelBinding binding, bool lighting)
     {
@@ -68,6 +68,7 @@ internal sealed record TouchBarProfile(string Model, MacFamily Family, PanelBind
     {
         if (Family==MacFamily.NoBar) return it?"Senza Touch Bar":"No built-in bar";
         if (Family==MacFamily.T1) return it?"T1 · Solo schermo":"T1 · On-screen only";
+        if (Family==MacFamily.Unknown) return it?"Solo schermo":"On-screen only";
         return Binding switch {
             PanelBinding.VBoxUsb => "T2 · VBoxUSB",
             PanelBinding.OtherDriver => it?"T2 · Altro driver":"T2 · Other driver",
@@ -78,6 +79,7 @@ internal sealed record TouchBarProfile(string Model, MacFamily Family, PanelBind
         };
     }
     internal string Report() => JsonSerializer.Serialize(new {
+        version=HardwareSetup.Version,
         model=Model.Length==0?"Unknown":Model,
         family=Family.ToString(), display=Binding.ToString(), lightingInterface=LightingInterface,
         canPrepare=CanPrepare, wideLayoutHint=Wide,

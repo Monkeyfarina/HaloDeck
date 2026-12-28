@@ -30,6 +30,9 @@ foreach ($lang in 'en','it') {
     }
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--test-swipe'
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--self-test'
+    Invoke-SuiteTest "$dir\FarinaBook.exe" '--test-desktop'
+    $diagnostic = & "$dir\FarinaBook.exe" --compatibility | Out-String | ConvertFrom-Json
+    if ($diagnostic.version -ne "0.10.0" -or $diagnostic.physicalTest -ne "Not run") { throw 'Diagnostic failed' }
     if(Test-Path "$dir\preview.png"){Move-Item "$dir\preview.png" "$dir\previous-preview.png"}
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview 1'
     if (!(Test-Path -LiteralPath "$dir\preview.png")) { throw 'Missing panel preview' }

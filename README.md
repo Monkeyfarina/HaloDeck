@@ -15,9 +15,13 @@ Press **Win+A**. FarinaBook opens beside Quick Settings and hides when you dismi
 | **Keyboard, microphone and camera** | Adjust supported keyboard lighting, mute the default mic or change camera availability with Windows confirmation. |
 | **Power and settings** | Check battery and power plan, edit screen and sleep timers, open audio, display and network controls. |
 
-## In development · 0.10.0
+## Experimental beta · 0.10.0
 
-The [Windows compatibility guide](docs/WINDOWS-COMPATIBILITY.md) lists MacBook Pro profiles, the wide Touch Bar layout with Esc and the new display selector in **Win+A → HaloDeck**. The download above remains the 0.9.0 beta.
+[Try the experimental build](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.10.0) · [Check your model](docs/WINDOWS-COMPATIBILITY.md#english) · [Report a result](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md)
+
+Try **Win+A → HaloDeck → Compatibility** for a local summary. Share it only if you choose. This beta adds virtual Esc on wide panels and lets desktop users choose an extended Windows display. The physical T2 layouts have been tested offline. T1 models use HaloDeck Desktop. We welcome reports of successful tests and problems.
+
+The download at the top remains 0.9.0. The unsigned beta replaces an existing installation and requires a fresh local build for physical mode. Keep the previous installer available.
 
 ## New in 0.9.0 beta
 

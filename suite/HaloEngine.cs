@@ -62,7 +62,7 @@ internal static class HaloEngine
     }
     // Called on the suite UI thread. The renderer owns its WinForms window
     // and shares the meeting state and favorites with the Win+A panel.
-    internal static void OpenDesktop(string screen, bool wide)
+    internal static void OpenDesktop(string screen, bool wide, bool smoke = false)
     {
         if (Physical || DesktopOpen || stop.IsCancellationRequested) return;
         desktop?.Dispose();
@@ -70,6 +70,7 @@ internal static class HaloEngine
         DesktopFailed = false;
         var args = new System.Collections.Generic.List<string> { "--desktop", "--display", screen };
         if (wide) args.Add("--wide");
+        if (smoke) args.Add("--smoke-desktop");
         if (browserPreview) args.Add("--browser-preview");
         var source = desktop;
         worker = new Thread(() =>
@@ -79,13 +80,29 @@ internal static class HaloEngine
                 DesktopFailed = HaloDeck.Run(args.ToArray(), source.Token, link) != 0;
             }
             catch (Exception ex) { Debug.WriteLine(ex); DesktopFailed = true; }
-            finally { link.Offline(); source.Cancel(); }
+            finally { link.Offline(); link.TakeEdit(); source.Cancel(); }
         }) { IsBackground = true, Name = "HaloDeck Desktop" };
         worker.SetApartmentState(ApartmentState.STA);
         worker.Start();
     }
 
     internal static void CloseDesktop() => desktop?.Cancel();
+
+    // Run in a separate process, without the suite's normal startup or user data.
+    internal static bool TestDesktop()
+    {
+        var screen = System.Windows.Forms.Screen.PrimaryScreen;
+        if (Physical || screen == null) return false;
+        foreach (bool wide in new[] { false, true })
+        {
+            OpenDesktop(screen.DeviceName, wide, smoke: true);
+            string expected = wide ? "Desktop 2170x60 " : "Desktop 2008x60 ";
+            bool started = SpinWait.SpinUntil(() => Status.StartsWith(expected, StringComparison.Ordinal), 5000);
+            CloseDesktop();
+            if (!worker.Join(4000) || DesktopOpen || DesktopFailed || !started || Status != "") return false;
+        }
+        return true;
+    }
 
     internal static void Stop()
     {

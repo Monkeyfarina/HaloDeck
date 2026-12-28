@@ -8,6 +8,7 @@ using WindowsTouchBar.Events;
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("FarinaBook")]
 class HaloDeck
 {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint flags, UIntPtr info);
     [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
     static void Log(string s)
@@ -41,7 +42,7 @@ class HaloDeck
             return 0;
         }
         // Exercise the real preview form with simulated data even while the physical renderer is running.
-        bool smoke = !embedded && args.Contains("--smoke-desktop");
+        bool smoke = args.Contains("--smoke-desktop");
         bool desktop = args.Contains("--desktop");
         bool test = smoke || args.Contains("--test");
 #if !HARDWARE
@@ -96,7 +97,7 @@ class HaloDeck
                         throw new Exception("Mapping");
                 }
             }
-            int page = 0, theme = 0, down = -1, cpu = 0, touches = 0;
+            int page = 0, shownPage = -1, theme = 0, down = -1, cpu = 0, touches = 0;
             var strip = new AppStrip(w);
             Tile[]? visible = null;
             int lastFavorites = -1;
@@ -136,6 +137,15 @@ class HaloDeck
             using var browser = new BrowserPreview();
             var scrub = new ScrubQueue(player);
             var callBar = new MeetingBar();
+            void DiscardInput()
+            {
+                q.Clear();
+                layout.Cancel();
+                callBar.Cancel();
+                down = -1;
+                drag = 0;
+                browser.Dispose();
+            }
             string? lastCall = null;
             bool wasBackground = false;
             var fn = new FnOverlay(); if (test) FnOverlay.Check();
@@ -175,11 +185,8 @@ class HaloDeck
                 if (dev != null && !dev.Ready(link))
                 {
                     link?.Offline();
-                    layout.Cancel();
-                    callBar.Cancel();
-                    down = -1;
-                    drag = 0;
-                    browser.Dispose();
+                    shownPage = -1;
+                    DiscardInput();
                     continue;
                 }
                 if (!desktop && frame % 100 == 99 && page == 0)
@@ -194,12 +201,7 @@ class HaloDeck
                     sound.Refresh();
                 if (!test && fn.Change(fn.Read(tick), tick, ref page, ref timeout))
                 {
-                    if (drag == 2) browser.Dispose();
-                    down = -1;
-                    drag = 0;
-                    q.Clear();
-                    layout.Cancel();
-                    callBar.Cancel();
+                    DiscardInput();
                     if (fn.Active) dev?.WakeForFn();
                     Log(fn.Active ? "Fn down" : "Fn up");
                 }
@@ -207,12 +209,8 @@ class HaloDeck
                 bool background = Meeting.InBackground;
                 if (!test && !fn.Active && (lastCall != call?.Id || (background && !wasBackground) || (page == 10 && call == null)))
                 {
-                    if (drag == 2) browser.Dispose();
-                    layout.Cancel();
-                    callBar.Cancel();
-                    down = -1;
-                    drag = back = 0;
-                    q.Clear();
+                    DiscardInput();
+                    back = 0;
                     page = call == null ? 0 : 10;
                     if (call != null) dev?.WakeForFn();
                     lastCall = call?.Id;
@@ -261,6 +259,11 @@ class HaloDeck
                     strip.Step();
                 while (q.TryDequeue(out var raw))
                 {
+                    if (!BarLayout.AcceptFrame(shownPage, page, stop.IsCancellationRequested))
+                    {
+                        DiscardInput();
+                        break;
+                    }
                     if (dev != null && dev.WakeOnly(raw.TouchEventType))
                     {
                         layout.Cancel();
@@ -270,7 +273,8 @@ class HaloDeck
                         browser.Dispose();
                         continue;
                     }
-                    var action = layout.Route(raw.X, raw.TouchEventType);
+                    var targetWindow = layout.Origin > 0 && raw.X < layout.Origin ? GetForegroundWindow() : IntPtr.Zero;
+                    var action = layout.Route(raw.X, raw.TouchEventType, targetWindow, Environment.TickCount64);
                     if (action != BarAction.Content)
                     {
                         callBar.Cancel();
@@ -833,10 +837,13 @@ class HaloDeck
                     using var line = new LinearGradientBrush(new Point(0, 0), new Point(w, 0), C(0), C(2));
                 }
                 if (wideFrame != null) layout.Compose(wideFrame, content);
+                // Discard touches queued during the transition before presenting new controls.
+                if (shownPage != page) DiscardInput();
                 if (window != null)
                 {
                     if (!window.PaintFrame(bmp))
                         break;
+                    shownPage = page;
                     if (frame % 30 == 0)
                     {
                         link?.Online($"Desktop {frameWidth}x{h} frame={frame} favorites={fav.Tiles.Length}");
@@ -879,9 +886,11 @@ class HaloDeck
                     else
                         if (!dev!.SubmitRgbaFrame(data.Scan0, frameWidth * h * 4))
                         {
+                            shownPage = -1;
                             link?.Offline();
                             continue;
                         }
+                        else shownPage = page;
                 }
                 finally { bmp.UnlockBits(data); }
                 if (test)
