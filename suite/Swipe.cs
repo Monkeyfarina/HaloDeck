@@ -106,7 +106,7 @@ sealed class Swipe : NativeWindow, IDisposable
         try
         {
             using (var p = Process.GetProcessById(pid))
-                return !skip.Contains(p.ProcessName);
+                    return !skip.Contains(p.ProcessName) && !WorkContext.IsGame(p.ProcessName);
         }
         catch { return false; }
     }

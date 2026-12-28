@@ -14,7 +14,7 @@ static class HardwareSetup
     static readonly bool Italian = UiLanguage.Italian;
     static string T(string it, string en) => Italian ? it : en;
 
-    internal const string Version = "0.10.0";
+    internal const string Version = "0.11.0";
     internal static bool Installed(string directory)
     {
         try

@@ -1,8 +1,10 @@
-# FarinaBook 0.10.0 experimental beta · Windows 11 x64
+# FarinaBook · Windows 11 x64
 
 [Italiano](#italiano) · [English](#english)
 
 ## Italiano
+
+**0.11.0** · Su MacBookPro16,1 abbiamo verificato la connessione fisica a 2008 × 60, cinque preferiti caricati e il passaggio Home → riunione simulata → Home. La prova non include chiamate reali, tasti fisici o la riapertura del coperchio. [Guida a Strumenti](TOOLS.md#italiano).
 
 Premi **Win+A → HaloDeck** per vedere il modello e le opzioni disponibili. La tabella distingue il riconoscimento del modello dalla prova sulla barra fisica.
 
@@ -31,6 +33,8 @@ Il percorso hardware richiede una configurazione USB/IP preesistente. L'installe
 [Segnala il risultato su GitHub](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md), anche se tutto funziona. Indica se hai provato la barra fisica o la versione desktop. Se puoi, prova Esc, Fn, il ritorno alla pagina precedente, un piccolo spostamento del volume e la riapertura del coperchio. Ripristina il volume iniziale. Il campo `physicalTest` descrive il controllo automatico. Annota a parte l'esito della prova manuale. Evita log, percorsi personali e numeri di serie.
 
 ## English
+
+**0.11.0** · Physical checks on MacBookPro16,1 covered the 2008 × 60 connection, five loaded favorites and Home → simulated meeting → Home. This run did not include live calls, physical key presses or lid resume. [Tools guide](TOOLS.md#english).
 
 Open **Win+A → HaloDeck**. The table above lists the exact Intel MacBook Pro identifiers. The 16,x profiles use physical Esc and a 2008 × 60 test canvas. The 15,x profiles use on-screen Esc and a 2170 × 60 test canvas. The 13,2, 13,3, 14,2 and 14,3 T1 models use the desktop bar with Esc. The 13,1 and 14,1 have no built-in Touch Bar. We checked live device detection on MacBookPro16,1, the reference machine for physical testing of 0.9.0. All 0.10.0 rendering tests used simulated frames.
 

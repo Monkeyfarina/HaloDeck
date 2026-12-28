@@ -79,7 +79,7 @@ partial class FarinaBook : Window
     {
         get
         {
-            return new[] { T("Panoramica", "Overview"), "HaloDeck", "Trackpad", T("Schermo", "Display"), T("Audio", "Sound"), T("Rete", "Network"), T("Energia", "Power"), T("Preferenze", "Preferences"), T("Mixer applicazioni", "App mixer"), T("Luce tastiera", "Keyboard backlight"), T("Riunione", "Meeting") };
+            return new[] { T("Panoramica", "Overview"), "HaloDeck", "Trackpad", T("Schermo", "Display"), T("Audio", "Sound"), T("Rete", "Network"), T("Energia", "Power"), T("Preferenze", "Preferences"), T("Mixer applicazioni", "App mixer"), T("Luce tastiera", "Keyboard backlight"), T("Riunione", "Meeting"), T("Strumenti", "Tools") };
         }
     }
     string[] glyph = { "\uE80F", "\uE765", "\uEFA5", "\uE7F4", "\uE767", "\uE701", "\uE83F", "\uE713" };
@@ -313,7 +313,8 @@ partial class FarinaBook : Window
         Entry(5, glyph[6], labels[6], () => Navigate(6));
         drawnCall = Meeting.Current;
         Entry(6, "\uE714", labels[10], () => Navigate(10));
-        ry = 345;
+        Entry(7, "\uE74C", labels[11], () => Navigate(11));
+        ry = 386;
     }
 
     void Hot(Canvas c)
@@ -515,6 +516,21 @@ partial class FarinaBook : Window
         ry = 57;
         switch (page)
         {
+            case 11:
+                Row(T("Lettore PDF","PDF reader"),T("Apri PDF","Open PDF"),DeskReader.Open);
+                Row("Webex",WebexLink.Available ? T("Gestisci link","Manage link") : T("Imposta link","Set link"),WebexLink.Configure);
+                if(WebexLink.Available)Row(T("Invito Webex","Webex invitation"),T("Apri nel browser","Open in browser"),()=>global::Favorites.Sta(WebexLink.Open));
+                Toggle(T("Controlli automatici per app","Automatic app controls"),DeskTools.Automatic,()=>{DeskTools.Automatic=!DeskTools.Automatic; Draw();});
+                if(live || HaloEngine.DesktopOpen || testing)
+                {
+                    if(Meeting.Current==null && !Meeting.InBackground){
+                        Row(T("Strumenti","Tools"),T("Mostra sulla barra","Show on bar"),()=>DeskTools.Request(DeskTools.Hub));
+                        Row(T("Mixer applicazioni","App mixer"),"HaloDeck",()=>DeskTools.Request(DeskTools.Mixer));
+                        Row(T("Timer di studio","Focus timer"),"HaloDeck",()=>DeskTools.Request(DeskTools.Focus));
+                        Row(T("Gioco","Gaming"),"HaloDeck",()=>DeskTools.Request(DeskTools.Game));
+                    } else Row("HaloDeck",T("Riunione attiva","Meeting active"));
+                } else Row("HaloDeck",T("Apri la barra","Open bar"),()=>Navigate(1));
+                break;
             case 10:
                 MeetingPanel();
                 break;
@@ -589,7 +605,7 @@ partial class FarinaBook : Window
                 Row(T("Lingua", "Language"), en ? "English" : "Italiano");
                 foreach (int p in new[] { 3, 4, 5 })
                     Row(labels[p], "›", () => Navigate(p));
-                Row(T("Versione", "Version"), "FarinaBook " + HardwareSetup.Version + "  ·  " + T("Anteprima", "Preview"));
+                Row(T("Versione", "Version"), "FarinaBook " + HardwareSetup.Version);
                 Row(T("Modello", "Model"), model);
                 Row(T("Esci da FarinaBook", "Quit FarinaBook"), T("Ferma barra e gesti", "Stops bar and gestures"), () => Close());
                 break;
@@ -828,7 +844,7 @@ partial class FarinaBook : Window
         {
             if (args.Contains("--t1-demo")) previewProfile = TouchBarProfile.Identify("MacBookPro14,3", PanelBinding.Missing, false);
             if (args.Contains("--meeting-demo")) Meeting.Current=CallState.Sample;
-            if (previewPage < 0 || previewPage > 10) { Environment.ExitCode = 2; return; }
+            if (previewPage < 0 || previewPage > 11) { Environment.ExitCode = 2; return; }
             new Application().Run(new FarinaBook());
             return;
         }

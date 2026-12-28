@@ -9,7 +9,17 @@ Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La ver
 3. Apri **Trackpad** per regolare i gesti. Uno scorrimento orizzontale lungo con due dita invia Indietro o Avanti alle app compatibili. I browser con gesti nativi sono esclusi.
 4. In **HaloDeck** scegli **Anteprima** per provare la barra sullo schermo. Per usare la Touch Bar fisica chiudi prima l’anteprima e gli altri gestori della barra.
 
-## Beta sperimentale · 0.10.0
+## Nuova beta sperimentale · 0.11.0
+
+[Scarica la beta](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.11.0) · [Guida a Strumenti](TOOLS.md#italiano) · [Verifiche](VERIFICATION-0.11.0.md)
+
+![Strumenti sulla Touch Bar con lettore PDF, mixer, timer, gioco e preparazione per le chiamate](tools-it.png)
+
+Apri **Win+A → Strumenti** o tocca **‹ → Strumenti** dalla Home. Trascina il cursore per vedere le miniature dei PDF, regola il volume di una sola app, avvia un timer silenzioso o controlla i dispositivi prima di una call. Puoi salvare un invito Webex con la sua icona. Sono incluse pagine automatiche per alcune app Office desktop, PDF e giochi.
+
+La beta senza firma digitale sostituisce la versione installata e richiede una nuova compilazione locale del modulo fisico. Il download in alto resta la 0.9.0. Consulta la [tabella dei modelli](WINDOWS-COMPATIBILITY.md) prima di aggiornare.
+
+## Beta sperimentale precedente · 0.10.0
 
 [Prova la beta sperimentale](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.10.0) · [Controlla il tuo modello](WINDOWS-COMPATIBILITY.md#italiano) · [Segnala il risultato](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md)
 

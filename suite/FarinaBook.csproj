@@ -6,7 +6,7 @@
     <ApplicationIcon>../src/HaloDeck.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <DefineConstants Condition="'$(TouchBarRoot)' != ''">$(DefineConstants);HARDWARE</DefineConstants>
-    <Version>0.10.0</Version>
+    <Version>0.11.0</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>

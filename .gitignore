@@ -13,3 +13,9 @@ obj/
 status.txt
 .vs/
 external/
+Data/
+webex.bin
+webex-icon.png
+favorites-check.png
+*.json.bak
+*.json.damaged

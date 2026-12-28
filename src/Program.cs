@@ -25,6 +25,27 @@ class HaloDeck
         {
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
             if (args.Contains("--meeting-preview")) { MeetingBar.Preview(args.Contains("--wide")); return 0; }
+            if (args.SequenceEqual(["--tools-preview"])) { DeskTools.Preview(); return 0; }
+            if (args.SequenceEqual(["--test-reader"])) {
+                try { Task.Run(DeskReader.Check).GetAwaiter().GetResult(); return 0; }
+                catch(Exception error){ Console.Error.WriteLine(error.GetType().Name+" "+error.HResult); return 1; }
+            }
+            if (args.SequenceEqual(["--check-favorites"])) {
+                if(!File.Exists("offline-check.flag"))return 3;
+                var store=new Favorites();
+                store.Load(false);
+                var room=store.Tiles.SingleOrDefault(t=>t.App.Path==WebexLink.Id);
+                if(room==null || WebexLink.Read()==null)return 3;
+                room.Image.Save("webex-icon.png",ImageFormat.Png);
+                using var icons=new Bitmap(2008,60);
+                using(var gfx=Graphics.FromImage(icons)){
+                    gfx.Clear(Color.Black);
+                    var apps=new AppStrip(2008); apps.Reset(store.Tiles.Length);
+                    apps.Draw(gfx,store.Tiles,Color.LightSkyBlue);
+                }
+                icons.Save("favorites-check.png",ImageFormat.Png);
+                return 0;
+            }
             if (args.Contains("--prepare") || args.Contains("--verify-build"))
                 return HardwareSetup.Run(args.Contains("--verify-build"));
             if (args.Contains("--installed"))
@@ -137,8 +158,14 @@ class HaloDeck
             using var browser = new BrowserPreview();
             var scrub = new ScrubQueue(player);
             var callBar = new MeetingBar();
+            var tools = new DeskTools();
+            long nextDraw=0, nextStatus=0, nextLog=0, nextAudio=0, nextPrivacy=0, nextLight=0;
+            long sent=0;
+            int lastPage=-1;
+            bool badgeShown=false;
             void DiscardInput()
             {
+                tools.Cancel();
                 q.Clear();
                 layout.Cancel();
                 callBar.Cancel();
@@ -189,16 +216,22 @@ class HaloDeck
                     DiscardInput();
                     continue;
                 }
-                if (!desktop && frame % 100 == 99 && page == 0)
-                    _ = Task.Run(() => light.Change(0));
-                if (!test && frame % 28 == 0)
-                    privacy.Read();
                 long tick = Environment.TickCount64;
+                if (!test && !desktop && tick>=nextLight && page == 0) {
+                    nextLight=tick+12000;
+                    _ = Task.Run(() => light.Change(0));
+                }
+                if (!test && tick>=nextPrivacy && (page is 0 or DeskTools.BeforeCall)) {
+                    nextPrivacy=tick+2300;
+                    privacy.Read();
+                }
                 var track = player.Current;
                 if (test && page == 5)
                     track = new(null, "sample", false, true, 0, 295, frame == 5 ? 0 : frame == 6 ? 295 : 99, 1, tick);
-                if (!test && frame % 35 == 0 && drag != 1)
+                if (!test && tick>=nextAudio && drag!=1 && !tools.Touching) {
+                    nextAudio=tick+(page is 4 or 10 or DeskTools.Game or DeskTools.Mixer or DeskTools.BeforeCall ? 850:2400);
                     sound.Refresh();
+                }
                 if (!test && fn.Change(fn.Read(tick), tick, ref page, ref timeout))
                 {
                     DiscardInput();
@@ -216,6 +249,17 @@ class HaloDeck
                     lastCall = call?.Id;
                 }
                 if (!fn.Active) wasBackground = background;
+                if(!test){
+                    int epoch=tools.Epoch;
+                    int next=tools.Tick(page,tick,fn.Active,call!=null,background,down>=0 || layout.Held);
+                    if(next!=page || epoch!=tools.Epoch){
+                        DiscardInput();
+                        page=next;
+                        if(page>=DeskTools.Hub) opened=track.Id;
+                        shownPage=-1;
+                        if(page==DeskTools.BeforeCall){privacy.Read();sound.Refresh();}
+                    }
+                }
                 if (drag == 2 && (origin.Id != track.Id || !track.Seek))
                 {
                     down = -1;
@@ -239,14 +283,17 @@ class HaloDeck
                         if (back == 5)
                             back = 0;
                     }
-                    else if (call == null && !background && track.Playing && track.Auto && track.Id != opened && page != 4 && page!=8 && page!=9)
+                    else if (call == null && !background && track.Playing && track.Auto && track.Id != opened && page is 0 or 1 or 2)
                     {
                         page = 5;
                         opened = track.Id;
                     }
                 }
+                bool dirty=page!=shownPage || strip.Offset!=strip.Target;
+                if(page==0 && badgeShown!=(tools.Badge(tick)!=null))dirty=true;
                 if (visible != fav.Tiles)
                 {
+                    dirty=true;
                     visible = fav.Tiles;
                     strip.Reset(visible.Length);
                     if (drag == 4)
@@ -259,6 +306,7 @@ class HaloDeck
                     strip.Step();
                 while (q.TryDequeue(out var raw))
                 {
+                    dirty=true;
                     if (!BarLayout.AcceptFrame(shownPage, page, stop.IsCancellationRequested))
                     {
                         DiscardInput();
@@ -266,6 +314,7 @@ class HaloDeck
                     }
                     if (dev != null && dev.WakeOnly(raw.TouchEventType))
                     {
+                        tools.Cancel();
                         layout.Cancel();
                         callBar.Cancel();
                         down = -1;
@@ -277,6 +326,7 @@ class HaloDeck
                     var action = layout.Route(raw.X, raw.TouchEventType, targetWindow, Environment.TickCount64);
                     if (action != BarAction.Content)
                     {
+                        tools.Cancel();
                         callBar.Cancel();
                         down = -1;
                         drag = 0;
@@ -285,6 +335,11 @@ class HaloDeck
                         continue;
                     }
                     var e = layout.Origin == 0 ? raw : new TouchEventArgs(raw.X - layout.Origin, raw.Y, raw.TouchEventType);
+                    if (page>=DeskTools.Hub) {
+                        page=tools.Touch(page,e.TouchEventType,e.X,w,Environment.TickCount64,sound);
+                        if(e.TouchEventType==TouchEventType.TouchUp)touches++;
+                        continue;
+                    }
                     if (page == 10 && call != null)
                     {
                         callBar.Touch(call, e.TouchEventType, e.X, w, tick, v => { if (sound.Level >= 0) sound.Set(v); });
@@ -456,6 +511,8 @@ class HaloDeck
                             page = 2;
                         else if (slot < 9)
                             page = 3;
+                        else if(slot<11)
+                            page = DeskTools.Hub;
                         else
                             theme = (theme + 1) % 3;
                     }
@@ -545,7 +602,7 @@ class HaloDeck
                         Press(new[] { 0, 0, 0, 0, 0, 0, 177, 179, 176, 0, 0, 0 }[slot]);
                     down = -1;
                 }
-                if (!test && frame % 15 == 0)
+                if (!test && page==2 && frame % 15 == 0)
                 {
                     GetSystemTimes(out long a, out long b, out long c);
                     long total = b - k + c - u;
@@ -555,6 +612,13 @@ class HaloDeck
                     k = b;
                     u = c;
                 }
+                // Input, Fn, power and call detection keep running between frames.
+                // Idle USB panels need only an occasional refresh, not a full stream.
+                if(!test && dev!=null && !dirty && tick<nextDraw && drag==0 && down<0 && !tools.Touching && !layout.Held) {
+                    Thread.Sleep(29);
+                    continue;
+                }
+                nextDraw=tick+(page switch{1=>55,5=>130,10=>90,DeskTools.Reader=>160,DeskTools.Office=>300,4 or 8 or 9=>250,_=>850});
                 if (enablePreview && !test && drag == 2 && origin.Id == track.Id && player.Rejected <= tick)
                     browser.Update();
                 else
@@ -609,7 +673,8 @@ class HaloDeck
                         }
                     }
                     string volume = sound.Level < 0 ? "—" : Math.Round(sound.Level * 100) + "%";
-                    if (page == 10 && call != null) callBar.Draw(g,w,call,sound.Level,sound.Muted,tick);
+                    if (page>=DeskTools.Hub) tools.Draw(g,w,page,tick,sound.Level,sound.Muted,privacy.Mic,privacy.Cam);
+                    else if (page == 10 && call != null) callBar.Draw(g,w,call,sound.Level,sound.Muted,tick);
                     else if (page == 4)
                     {
                         Key(0, 1, UiLanguage.T("‹  Indietro", "‹  Back"), 0);
@@ -671,7 +736,8 @@ class HaloDeck
                             Key(3, 2, UiLanguage.T("Riproduzione", "Playback"), 1);
                             Key(5, 2, UiLanguage.T("Sistema", "System"), 1);
                             Key(7, 2, "F1 – F12", 1);
-                            Key(9, 3, UiLanguage.T("Tema   ·   ", "Theme   ·   ") + new[] { UiLanguage.T("Oceano", "Ocean"), UiLanguage.T("Salvia", "Sage"), UiLanguage.T("Sabbia", "Sand") }[theme], 0);
+                            Key(9, 2, UiLanguage.T("Strumenti", "Tools"), 0);
+                            Key(11, 1, UiLanguage.T("Tema", "Theme"), 2);
                         }
                         else if (page == 0)
                         {
@@ -737,7 +803,9 @@ class HaloDeck
                                         g.FillPolygon(b, new PointF[] { new(-10, -16), new(15, 0), new(-10, 16) });
                                 }
                                 else if(j==12)DisplayLight.DrawSun(g,p);
- else if(j==7)
+ else if(j==7 && tools.Badge(tick) is string badge)
+                                    g.DrawString("‹  "+badge,font,b,0,0,fmt);
+                                else if(j==7)
                                 {
                                     p.Width = 3.4f;
                                     g.DrawLines(p, new PointF[] { new(6, -13), new(-7, 0), new(6, 13) });
@@ -836,6 +904,7 @@ class HaloDeck
                             }
                     using var line = new LinearGradientBrush(new Point(0, 0), new Point(w, 0), C(0), C(2));
                 }
+                badgeShown=tools.Badge(tick)!=null;
                 if (wideFrame != null) layout.Compose(wideFrame, content);
                 // Discard touches queued during the transition before presenting new controls.
                 if (shownPage != page) DiscardInput();
@@ -844,10 +913,11 @@ class HaloDeck
                     if (!window.PaintFrame(bmp))
                         break;
                     shownPage = page;
-                    if (frame % 30 == 0)
+                    if (tick >= nextStatus)
                     {
+                        nextStatus=tick+1200;
                         link?.Online($"Desktop {frameWidth}x{h} frame={frame} favorites={fav.Tiles.Length}");
-                        if (frame % 150 == 0) Log("Desktop frame=" + frame);
+                        if (tick>=nextLog) { Log("Desktop frame=" + frame); nextLog=tick+7000; }
                     }
                     if (frame >= 4 && smoke)
                         break;
@@ -908,15 +978,19 @@ class HaloDeck
                     }
                     continue;
                 }
-                if (frame % 30 == 0 || link?.Status == "" || lastFavorites != fav.Tiles.Length)
+                sent++;
+                if (tick>=nextStatus || link?.Status == "" || lastFavorites != fav.Tiles.Length || page!=lastPage)
                 {
+                    nextStatus=tick+1200;
                     bool newlyConnected = link?.Status == "";
                     var state = $"Live {frameWidth}x{h} frame={frame} touches={touches} page={page} screen={display.Level} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}";
+                    state+=$" sent={sent}";
                     link?.Online(state);
-                    if (newlyConnected || frame % 150 == 0 || lastFavorites != fav.Tiles.Length) Log(state);
+                    if (newlyConnected || tick>=nextLog || lastFavorites != fav.Tiles.Length || page!=lastPage) { Log(state); nextLog=tick+6500; }
+                    lastPage=page;
                     lastFavorites = fav.Tiles.Length;
                 }
-                Thread.Sleep(drag == 0 && strip.Target == strip.Offset ? 45 : 12);
+                Thread.Sleep(drag == 0 && strip.Target == strip.Offset && !tools.Touching ? 28 : 12);
             }
             Log("Stopped");
             return 0;

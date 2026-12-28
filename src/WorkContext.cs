@@ -1,0 +1,119 @@
+using System.Runtime.InteropServices;
+using System.Diagnostics;
+using System.Text;
+using System.Text.RegularExpressions;
+
+internal enum DeskKind { None, Reader, Pdf, Word, Excel, Slides, Present, Game }
+internal readonly record struct WorkContext(DeskKind Kind,nint Window)
+{
+    internal static readonly WorkContext Empty=new(DeskKind.None,0);
+    [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint window,out int pid);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextW(nint window,StringBuilder title,int length);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassNameW(nint window,StringBuilder name,int length);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint count,Input[] inputs,int size);
+    // Windows x64 INPUT layout. No hooks or background key delivery.
+    [StructLayout(LayoutKind.Explicit,Size=40)]
+    struct Input {
+        [FieldOffset(0)] internal uint Type;
+        [FieldOffset(8)] internal ushort Key;
+        [FieldOffset(12)] internal uint Flags;
+    }
+    internal static bool IsGame(string name) => name.ToLowerInvariant() is
+        "fortniteclient-win64-shipping" or "league of legends" or "valorant-win64-shipping"
+        or "cs2" or "rocketleague" or "overwatch" or "r5apex" or "eldenring" or "gta5" or "gta5_enhanced";
+    static bool IsBrowser(string name)=> name is "brave" or "chrome" or "msedge";
+    internal static DeskKind Classify(string app,string cls,string heading="")
+    {
+        app=app.ToLowerInvariant();
+        if (IsGame(app)) return DeskKind.Game;
+        if (app=="winword" && cls=="OpusApp") return DeskKind.Word;
+        if (app=="excel" && cls=="XLMAIN") return DeskKind.Excel;
+        if (app=="powerpnt" && cls=="PPTFrameClass") return DeskKind.Slides;
+        if (app=="powerpnt" && cls=="screenClass") return DeskKind.Present;
+        if ((app is "acrord32" or "acrobat" or "sumatrapdf") && cls!="#32770" &&
+            heading.Contains(".pdf",StringComparison.OrdinalIgnoreCase)) return DeskKind.Pdf;
+        if(IsBrowser(app) && cls=="Chrome_WidgetWin_1" &&
+           Regex.IsMatch(heading,@"\.pdf(?:\s+[-–—]\s+(?:Brave|Google Chrome|Microsoft Edge))?\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))
+            return DeskKind.Pdf;
+        return DeskKind.None;
+    }
+    internal static WorkContext Read()
+    {
+        try {
+            var h=GetForegroundWindow();
+            if(h==0)return Empty;
+            if(DeskReader.Current?.Window==h)return new(DeskKind.Reader,h);
+            GetWindowThreadProcessId(h,out int pid);
+            if(pid<=0)return Empty;
+            using var proc=Process.GetProcessById(pid);
+            var app=proc.ProcessName.ToLowerInvariant();
+            if(IsGame(app))return new(DeskKind.Game,h);
+            if(!IsBrowser(app) && app is not ("winword" or "excel" or "powerpnt" or "acrord32" or "acrobat" or "sumatrapdf")) return Empty;
+            var cls=new StringBuilder(128);
+            GetClassNameW(h,cls,cls.Capacity);
+            // Only inspect a viewer's PDF suffix in memory. Never log document or tab names.
+            var title=new StringBuilder(512);
+            if(IsBrowser(app) || app is "acrobat" or "acrord32" or "sumatrapdf") GetWindowTextW(h,title,title.Capacity);
+            var kind=Classify(app,cls.ToString(),title.ToString());
+            return kind==DeskKind.None ? Empty : new(kind,h);
+        } catch {return Empty;}
+    }
+    internal readonly record struct Shortcut(string Caption,ushort Key,ushort Modifier=0);
+    const ushort Ctrl=17, Shift=16;
+    static readonly Shortcut[] pdf=[new("‹ Pagina",33),new("Pagina ›",34),new("Riduci",109,Ctrl),new("Ingrandisci",107,Ctrl),new("Cerca",70,Ctrl)];
+    static readonly Shortcut[] word=[new("‹ Pagina",33),new("Pagina ›",34),new("Copia",67,Ctrl),new("Incolla",86,Ctrl),new("Revisione",118)];
+    static readonly Shortcut[] excel=[new("‹ Foglio",33,Ctrl),new("Foglio ›",34,Ctrl),new("Modifica",113),new("Funzione",114,Shift),new("Vai a",116)];
+    static readonly Shortcut[] slides=[new("‹ Slide",33),new("Slide ›",34),new("Da inizio",116),new("Da qui",116,Shift),new("Revisione",118)];
+    static readonly Shortcut[] present=[new("‹ Indietro",33),new("Avanti ›",34),new("Inizio",36),new("Ultima",35),new("Fine",27)];
+    static readonly Shortcut[] pdfEn=[new("‹ Page",33),new("Page ›",34),new("Zoom out",109,Ctrl),new("Zoom in",107,Ctrl),new("Find",70,Ctrl)];
+    static readonly Shortcut[] wordEn=[new("‹ Page",33),new("Page ›",34),new("Copy",67,Ctrl),new("Paste",86,Ctrl),new("Spelling",118)];
+    static readonly Shortcut[] excelEn=[new("‹ Sheet",33,Ctrl),new("Sheet ›",34,Ctrl),new("Edit",113),new("Function",114,Shift),new("Go to",116)];
+    static readonly Shortcut[] slidesEn=[new("‹ Slide",33),new("Slide ›",34),new("From start",116),new("From here",116,Shift),new("Spelling",118)];
+    static readonly Shortcut[] presentEn=[new("‹ Back",33),new("Next ›",34),new("First",36),new("Last",35),new("End",27)];
+    internal static Shortcut[] KeysFor(DeskKind kind)=>!UiLanguage.Italian ? kind switch {
+        DeskKind.Word=>wordEn,DeskKind.Excel=>excelEn,DeskKind.Slides=>slidesEn,DeskKind.Present=>presentEn,DeskKind.Pdf=>pdfEn,_=>[]
+    } : kind switch {
+        DeskKind.Word=>word,DeskKind.Excel=>excel,DeskKind.Slides=>slides,DeskKind.Present=>present,DeskKind.Pdf=>pdf,_=>[]
+    };
+    internal bool Send(int index)
+    {
+        var list=KeysFor(Kind);
+        if ((uint)index>=list.Length || Window==0 || Meeting.Current!=null || Read()!=this) return false;
+        foreach(int key in new[]{1,2,16,17,18,91,92})if(GetAsyncKeyState(key)<0)return false;
+        var cmd=list[index];
+        static Input Stroke(ushort key,bool up) => new(){Type=1,Key=key,Flags=(up?2u:0u)+(key is 33 or 34 or 35 or 36 ? 1u:0u)};
+        Input[] strokes=cmd.Modifier==0 ? [Stroke(cmd.Key,false),Stroke(cmd.Key,true)] :
+            [Stroke(cmd.Modifier,false),Stroke(cmd.Key,false),Stroke(cmd.Key,true),Stroke(cmd.Modifier,true)];
+        return GetForegroundWindow()==Window && Meeting.Current==null &&
+            SendInput((uint)strokes.Length,strokes,Marshal.SizeOf<Input>())==strokes.Length;
+    }
+}
+
+internal sealed class FocusTimer
+{
+    internal int Minutes {get; private set;}=25;
+    internal bool Running {get; private set;}
+    internal bool Started {get; private set;}
+    long left=25*60000L, anchor;
+    internal long Remaining(long now)=>Math.Max(0,left-(Running ? Math.Max(0,now-anchor) : 0));
+    internal void Set(int minutes,long now,bool run)
+    {
+        Minutes=Math.Clamp(minutes,1,180);
+        left=Minutes*60000L;
+        anchor=now;
+        Started=Running=run;
+    }
+    internal void Toggle(long now)
+    {
+        left=Remaining(now);
+        if(left==0) {Set(Minutes,now,true);return;}
+        anchor=now; Running=!Running; Started=true;
+    }
+    internal static string Clock(long milliseconds)
+    {
+        long seconds=(Math.Max(0,milliseconds)+999)/1000;
+        return $"{seconds/60:00}:{seconds%60:00}";
+    }
+}

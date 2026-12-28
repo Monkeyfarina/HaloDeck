@@ -41,6 +41,7 @@ sealed class Favorites
     static string Target(Entry app) => System.IO.Path.IsPathFullyQualified(app.Path) ? app.Path : prefix + app.Path;
     static Bitmap Picture(Entry e)
     {
+        if (e.Path == WebexLink.Id) return WebexLink.IconImage();
         try
         {
             if (e.Path == Fortnite)
@@ -91,6 +92,7 @@ sealed class Favorites
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
         dynamic folder = shell.NameSpace("shell:AppsFolder");
         var apps = new List<Entry>();
+        if (WebexLink.Available) apps.Add(WebexLink.Item);
         if (File.Exists(EpicBinary)) apps.Add(new Entry("Fortnite", Fortnite));
         foreach (dynamic item in folder.Items())
         {
@@ -213,6 +215,11 @@ sealed class Favorites
             {
                 try
                 {
+                    if (app.Path == WebexLink.Id)
+                    {
+                        WebexLink.Open();
+                        return;
+                    }
                     if (app.Path == Fortnite)
                     {
                         Process.Start(new ProcessStartInfo(Fortnite) { UseShellExecute = true });

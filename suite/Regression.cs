@@ -110,6 +110,67 @@ partial class FarinaBook
             DesktopBar.Map(new(-1,0),fit.Size,2170) == -1, "desktop pointer bounds and scaling");
     }
 
+    static void CheckTools(Action<bool,string> require)
+    {
+        var link = "https://example.webex.com/example/j.php?MTID=m"+new string('0',32);
+        require(WebexLink.Valid(link),"canonical Webex invitation");
+        foreach(string other in new[]{link.Replace("https://","http://"), link+"#",link+" ",link+"&target=other",
+            link.Replace(".webex.com",".webex.com.invalid"),link.Replace("/example/","/other/"),
+            link.Replace("example.webex.com","other@example.webex.com"),link+"\r\n", "file:///test.exe"})
+            require(!WebexLink.Valid(other),"reject unsupported invitations");
+        WebexLink.Save(link);
+        require(WebexLink.Read()==link && !System.Text.Encoding.UTF8.GetString(File.ReadAllBytes("webex.bin")).Contains(link),"local invitation round trip");
+        File.WriteAllBytes("webex.bin",new byte[]{1,2,3});
+        require(WebexLink.Read()==null,"invalid protected invitation");
+        File.Delete("webex.bin");
+        require(!WebexLink.Available && WebexLink.Read()==null,"missing invitation");
+        require(WorkContext.Classify("brave","Chrome_WidgetWin_1","demo.pdf - Brave")==DeskKind.Pdf &&
+            WorkContext.Classify("chrome","Chrome_WidgetWin_1","demo.pdf.exe - Google Chrome")==DeskKind.None &&
+            WorkContext.Classify("msedge","Chrome_WidgetWin_1","demo.pdf - Microsoft Edge")==DeskKind.Pdf,"PDF tab title");
+        require(WorkContext.Classify("WINWORD","OpusApp")==DeskKind.Word && WorkContext.Classify("EXCEL","XLMAIN")==DeskKind.Excel &&
+            WorkContext.Classify("POWERPNT","PPTFrameClass")==DeskKind.Slides && WorkContext.Classify("POWERPNT","screenClass")==DeskKind.Present,"Office allowlist");
+        require(WorkContext.Classify("EXCEL","#32770")==DeskKind.None && WorkContext.Classify("unknown","OpusApp")==DeskKind.None,"no Office keys in dialogs");
+        foreach(var game in new[]{"FortniteClient-Win64-Shipping","League of Legends","cs2","VALORANT-Win64-Shipping"}){
+            var mode=WorkContext.Classify(game,"");
+            require(mode==DeskKind.Game && WorkContext.KeysFor(mode).Length==0 && !new WorkContext(mode,0).Send(0),"no game shortcuts");
+        }
+        require(WorkContext.KeysFor(DeskKind.Slides)[2].Key==116 && WorkContext.KeysFor(DeskKind.Slides)[3].Modifier==16 &&
+            WorkContext.KeysFor(DeskKind.Excel)[0].Modifier==17 && !new WorkContext(DeskKind.Word,0).Send(0),"guard foreground");
+        require(!DeskTools.MaySwitch(false,true,false,false,0) && !DeskTools.MaySwitch(false,false,true,false,0) &&
+            !DeskTools.MaySwitch(true,false,false,false,0) && !DeskTools.MaySwitch(false,false,false,true,0) &&
+            DeskTools.MaySwitch(false,false,false,false,0),"priority for meetings, Fn and drags");
+        var tools=new DeskTools();
+        using var audio=new Sound();
+        int Hit(int p,TouchEventType t,int s,long timestamp)=>tools.Touch(p,t,(int)((s+.5)*2008/12),2008,timestamp,audio);
+        const TouchEventType down=TouchEventType.TouchDown,up=TouchEventType.TouchUp,move=TouchEventType.TouchMove;
+        foreach(var pair in new[]{(3,DeskTools.Mixer),(5,DeskTools.Focus),(7,DeskTools.Game),(9,DeskTools.BeforeCall)}){
+            Hit(DeskTools.Hub,down,pair.Item1,0);
+            require(Hit(DeskTools.Hub,up,pair.Item1,75)==pair.Item2,"tools routing");
+        }
+        Hit(DeskTools.Hub,down,5,0);
+        Hit(DeskTools.Hub,move,7,50);
+        require(Hit(DeskTools.Hub,up,5,90)==DeskTools.Hub,"cancel across buttons");
+        Hit(DeskTools.Focus,down,1,1);
+        Hit(DeskTools.Focus,up,1,100);
+        require(tools.Badge(10100)=="24:50","focus time");
+        Hit(DeskTools.Focus,down,5,10000);
+        Hit(DeskTools.Focus,up,5,10100);
+        require(tools.Badge(60100)=="24:50","pause");
+        var timer=new FocusTimer();
+        timer.Set(5,0,true);
+        require(timer.Remaining(299999)==1 && timer.Remaining(320000)==0,"deadline");
+        timer.Toggle(320000);
+        require(timer.Remaining(320000)==300000,"restart after expiry");
+        var mixer=new DeskMixer{Channels=[new("one","Demo",.3f,false),new("two","Demo",.7f,true)]};
+        mixer.Move(-1);
+        require(mixer.Selected.Key=="two" && !mixer.Apply("one",.99f),"slider does not change a replacement audio session");
+        foreach(int width in new[]{2008,2170}){
+            require(DeskTools.Position(0,width,4,8)==0 && DeskTools.Position(width,width,4,8)==1 &&
+                Math.Abs(DeskTools.Position(width/2,width,4,8)-.5)<.001,"reader slider limits");
+        }
+        require(DeskTools.PageAt(.5f,1)==1 && DeskTools.PageAt(0,100)==1 && DeskTools.PageAt(1,100)==100,"reader page mapping");
+    }
+
     internal static int Regression()
     {
         testing = true;
@@ -125,6 +186,7 @@ partial class FarinaBook
         {
             Directory.SetCurrentDirectory(test.FullName);
             CheckPanels(Require);
+            CheckTools(Require);
             Require(Swipe.Tests(), "gestures");
             FnOverlay.Check();
             AppStrip.Check();

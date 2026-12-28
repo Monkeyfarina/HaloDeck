@@ -15,7 +15,17 @@ Press **Win+A**. FarinaBook opens beside Quick Settings and hides when you dismi
 | **Keyboard, microphone and camera** | Adjust supported keyboard lighting, mute the default mic or change camera availability with Windows confirmation. |
 | **Power and settings** | Check battery and power plan, edit screen and sleep timers, open audio, display and network controls. |
 
-## Experimental beta · 0.10.0
+## New experimental beta · 0.11.0
+
+[Download and release notes](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.11.0) · [Tools guide](docs/TOOLS.md#english) · [Verification](docs/VERIFICATION-0.11.0.md)
+
+![The Tools page on HaloDeck with PDF, mixer, focus, gaming and call preparation](docs/tools-en.png)
+
+Open **Win+A → Tools** or tap **‹ → Tools** on Home. Preview PDF pages by dragging, adjust individual audio sessions, start a silent focus timer and check your devices before a call. Pin a Webex invitation with its own icon. Automatic pages support selected desktop Office apps, PDF viewers and games.
+
+The unsigned beta replaces a previous installation. Physical mode requires a fresh local build. The link at the top still downloads 0.9.0. Review [supported hardware](docs/WINDOWS-COMPATIBILITY.md) before upgrading.
+
+## Previous experimental beta · 0.10.0
 
 [Try the experimental build](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.10.0) · [Check your model](docs/WINDOWS-COMPATIBILITY.md#english) · [Report a result](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md)
 
