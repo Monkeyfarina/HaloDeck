@@ -23,6 +23,7 @@ class HaloDeck
         if (!embedded)
         {
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+            if (args.Contains("--meeting-preview")) { MeetingBar.Preview(); return 0; }
             if (args.Contains("--prepare") || args.Contains("--verify-build"))
                 return HardwareSetup.Run(args.Contains("--verify-build"));
             if (args.Contains("--installed"))
@@ -125,6 +126,9 @@ class HaloDeck
             const float inset = 32;
             using var browser = new BrowserPreview();
             var scrub = new ScrubQueue(player);
+            var callBar = new MeetingBar();
+            string? lastCall = null;
+            bool wasBackground = false;
             var fn = new FnOverlay(); if (test) FnOverlay.Check();
             float Ratio(int x, int left, int right) => Math.Clamp((x - w * left / 12f - inset) / (w * (right - left) / 12f - 2 * inset), 0, 1);
             string TimeText(double seconds)
@@ -162,6 +166,7 @@ class HaloDeck
                 if (dev != null && !dev.Ready(link))
                 {
                     link?.Offline();
+                    callBar.Cancel();
                     down = -1;
                     drag = 0;
                     browser.Dispose();
@@ -183,9 +188,24 @@ class HaloDeck
                     down = -1;
                     drag = 0;
                     q.Clear();
+                    callBar.Cancel();
                     if (fn.Active) dev?.WakeForFn();
                     Log(fn.Active ? "Fn down" : "Fn up");
                 }
+                var call = Meeting.Current;
+                bool background = Meeting.InBackground;
+                if (!test && !fn.Active && (lastCall != call?.Id || (background && !wasBackground) || (page == 10 && call == null)))
+                {
+                    if (drag == 2) browser.Dispose();
+                    callBar.Cancel();
+                    down = -1;
+                    drag = back = 0;
+                    q.Clear();
+                    page = call == null ? 0 : 10;
+                    if (call != null) dev?.WakeForFn();
+                    lastCall = call?.Id;
+                }
+                if (!fn.Active) wasBackground = background;
                 if (drag == 2 && (origin.Id != track.Id || !track.Seek))
                 {
                     down = -1;
@@ -209,7 +229,7 @@ class HaloDeck
                         if (back == 5)
                             back = 0;
                     }
-                    else if (track.Playing && track.Auto && track.Id != opened && page != 4 && page!=8 && page!=9)
+                    else if (call == null && !background && track.Playing && track.Auto && track.Id != opened && page != 4 && page!=8 && page!=9)
                     {
                         page = 5;
                         opened = track.Id;
@@ -231,11 +251,18 @@ class HaloDeck
                 {
                     if (dev != null && dev.WakeOnly(e.TouchEventType))
                     {
+                        callBar.Cancel();
                         down = -1;
                         drag = 0;
                         continue;
                     }
-                    if (e.X < 0 || e.X >= w) { down = -1; drag = 0; browser.Dispose(); continue; }
+                    if (e.X < 0 || e.X >= w) { callBar.Cancel(); down = -1; drag = 0; browser.Dispose(); continue; }
+                    if (page == 10 && call != null)
+                    {
+                        callBar.Touch(call, e.TouchEventType, e.X, w, tick, v => { if (sound.Level >= 0) sound.Set(v); });
+                        if (e.TouchEventType == TouchEventType.TouchUp) touches++;
+                        continue;
+                    }
                     int slot = Slot(e.X, page);
                     if (e.TouchEventType == TouchEventType.TouchDown)
                     {
@@ -554,7 +581,8 @@ class HaloDeck
                         }
                     }
                     string volume = sound.Level < 0 ? "—" : Math.Round(sound.Level * 100) + "%";
-                    if (page == 4)
+                    if (page == 10 && call != null) callBar.Draw(g,w,call,sound.Level,sound.Muted,tick);
+                    else if (page == 4)
                     {
                         Key(0, 1, UiLanguage.T("‹  Indietro", "‹  Back"), 0);
                         Key(1, 1, sound.Muted ? UiLanguage.T("Riattiva", "Unmute") : UiLanguage.T("Muto", "Mute"), 1);

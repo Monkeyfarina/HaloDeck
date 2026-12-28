@@ -27,7 +27,7 @@ foreach($name in "Microsoft.NETCore.App.Runtime.win-x64","Microsoft.WindowsDeskt
  if(!$notices){throw "Missing notices"}
  foreach($item in $notices){Copy-Item $item.FullName (Join-Path $payload ($name+"-"+$item.Name))}
 }
-foreach($file in 'FarinaBook.exe','HaloDeck.exe','FnSetup.exe','Source/suite/FarinaBook.csproj'){
+foreach($file in 'FarinaBook.exe','HaloDeck.exe','FnSetup.exe','Source/suite/FarinaBook.csproj','browser/manifest.json','browser/status.html','browser/worker.js','browser/labels.json'){
  if(!(Test-Path "$payload/$file")){throw "Missing $file"}
 }
 if(Test-Path "$payload/HidSharp.dll"){throw "Unexpected hardware dependency"}

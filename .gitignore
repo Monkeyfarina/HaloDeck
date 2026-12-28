@@ -3,6 +3,8 @@ obj/
 *.log
 *.flag
 *.json
+!browser/labels.json
+!browser/manifest.json
 *.tmp
 *.dll
 *.exe

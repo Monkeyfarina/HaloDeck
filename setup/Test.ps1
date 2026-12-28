@@ -15,7 +15,7 @@ function Invoke-SuiteTest([string]$File, [string]$Arguments, [int]$Seconds = 120
 foreach ($lang in 'en','it') {
     Invoke-SuiteTest $exe "/S /LANG=$lang /D=$dir"
     if ((Get-Content "$dir\language.txt" -Raw).Trim() -ne $lang) { throw 'Incorrect language' }
-    foreach ($path in 'Source\suite\HaloEngine.cs','Source\upstream.txt','Uninstall.exe','LICENSE','NOTICE.md') {
+    foreach ($path in 'browser\status.html','browser\status.js','browser\labels.json','browser\manifest.json','browser\content.js','browser\detector.js','browser\worker.js','Source\suite\MeetingMonitor.cs','Source\suite\HaloEngine.cs','Source\upstream.txt','Uninstall.exe','LICENSE','NOTICE.md') {
         if (!(Test-Path -LiteralPath "$dir\$path")) { throw "Missing $path" }
     }
     if (Test-Path -LiteralPath "$dir\HidSharp.dll") { throw 'Unexpected hardware payload' }
@@ -24,6 +24,12 @@ foreach ($lang in 'en','it') {
     if(Test-Path "$dir\preview.png"){Move-Item "$dir\preview.png" "$dir\previous-preview.png"}
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview 1'
     if (!(Test-Path -LiteralPath "$dir\preview.png")) { throw 'Missing panel preview' }
+    Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview --meeting-demo 10'
+    if ((Get-Item "$dir\preview.png").Length -lt 1024) { throw 'Missing meeting preview' }
+    Copy-Item "$dir\preview.png" "$dir\meeting-$lang.png"
+    Invoke-SuiteTest "$dir\HaloDeck.exe" '--meeting-preview'
+    if ((Get-Item "$dir\meeting.png").Length -lt 1024) { throw 'Missing Touch Bar preview' }
+    Copy-Item "$dir\meeting.png" "$dir\bar-$lang.png"
     Invoke-SuiteTest "$dir\HaloDeck.exe" '--test'
     if ((Get-Content "$dir\status.txt" -Raw) -notmatch "Offline OK lang=$lang") { throw 'Renderer test failed' }
     Invoke-SuiteTest "$dir\FnSetup.exe" '--check'
@@ -38,7 +44,7 @@ if ($VerifyHardware) {
 }
 Set-Content "$dir\preserve.txt" 'untouched'
 Invoke-SuiteTest "$dir\Uninstall.exe" "/S _?=$dir"
-foreach ($path in 'FarinaBook.exe','HaloDeck.exe','FnSetup.exe','Source','FarinaBook.dll','language.txt') {
+foreach ($path in 'FarinaBook.exe','HaloDeck.exe','FnSetup.exe','Source','browser','FarinaBook.dll','language.txt') {
     if (Test-Path -LiteralPath "$dir\$path") { throw "Uninstall left $path" }
 }
 if ((Get-Content "$dir\preserve.txt") -ne 'untouched') {throw 'Removed unrelated file'}

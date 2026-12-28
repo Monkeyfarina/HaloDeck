@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "FarinaBook Meeting Mode",
+  "version": "0.9.0",
+  "description": "Meeting controls for FarinaBook on Windows. Webex, Meet, Teams and Zoom.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyIHkhEJ78uaNl0UpMGh3tycTmprRK3mz6JS38EKorQvU3ek+cIImJkY8Nsb4udw8/Qhq8WiMnjAIAJIrrXgNSnUbaCRO01mLAvQkdf31MFfnOhUytqnyugT3FGndvkOgdprAVRbwq6w5mymsZaHlZSSVFHC+dxksr2HwczzIjWRjUXOc198ALLfxOaHl4e2Lw9TD8U2/G1COfRZmOQb5SezSkLgAek3m/VysDgjN5jtQNqOlGiT7JNDL4LZCPr2ypAxM62dBexK2HJr8p4zIhteIuFZC57+OXbHxdi1XJFfivIOd7SbyuxjRw20EUsdJEUNXw9KKlJr2AJUaxiP2EQIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "action": { "default_popup": "status.html", "default_title": "FarinaBook" },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*",
+        "https://*.webex.com/*",
+        "https://teams.microsoft.com/*",
+        "https://teams.live.com/*",
+        "https://teams.cloud.microsoft/*",
+        "https://*.zoom.us/*",
+        "https://*.zoom.com/*"
+      ],
+      "js": [
+        "detector.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

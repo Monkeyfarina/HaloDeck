@@ -1,13 +1,21 @@
 # FarinaBook per Windows 11
 
-[Scarica FarinaBook-Setup.exe](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.8.1/FarinaBook-Setup.exe) · [Note e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.8.1) · [English](../README.md)
+[Scarica FarinaBook-Setup.exe](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.9.0/FarinaBook-Setup.exe) · [Note e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.9.0) · [English](../README.md)
 
-Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La versione 0.8.1 è una beta per Windows 11 x64 e non ha una firma digitale.
+Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La versione 0.9.0 è una beta per Windows 11 x64 e non ha una firma digitale.
 
 1. Scegli **Italiano** e decidi se avviare FarinaBook all’accesso.
 2. Avvia **FarinaBook** da Start. Premi **Win+A** o fai clic sull’area del volume. La colonna si apre accanto alle impostazioni rapide. Per chiuderla basta chiudere il pannello Windows.
 3. Apri **Trackpad** per regolare i gesti. Uno scorrimento orizzontale lungo con due dita invia Indietro o Avanti alle app compatibili. I browser con gesti nativi sono esclusi.
 4. In **HaloDeck** scegli **Anteprima** per provare la barra sullo schermo. Per usare la Touch Bar fisica chiudi prima l’anteprima e gli altri gestori della barra.
+
+## Riunioni su Touch Bar e Win+A
+
+![Anteprima della Touch Bar con una chiamata Webex simulata](meeting.png)
+
+Porta in primo piano la schermata di ingresso o la chiamata. La Touch Bar mostra i comandi riconosciuti per microfono, video, condivisione e mano. Per uscire tieni premuto **Esci** per 1,2 secondi e rilascia sullo stesso tasto. Premi **Win+A** per gli altri comandi.
+
+Abbiamo verificato il rilevamento con **Webex desktop** e **Google Meet su Brave**. Per le riunioni sul web carica l’[estensione inclusa nell’installer](MEETINGS.md#italiano). Teams, Zoom, Chrome ed Edge restano da provare in riunioni reali.
 
 ## Touch Bar e Fn
 
@@ -87,8 +95,9 @@ Il prototipo è stato provato su **MacBookPro16,1** con pannello da **2008 × 60
 
 ## Privacy e dispositivi
 
-- **Microfono** silenzia l’ingresso predefinito. Le app che usano altri ingressi possono continuare a registrare.
-- **Webcam** chiede conferma a Windows per disabilitare o riabilitare la FaceTime HD compatibile in tutte le app. La barra rossa indica un dispositivo disattivato o silenziato. L’icona bianca indica che il dispositivo è disponibile.
+- In **Riunione**, microfono e video usano i comandi della chiamata. Il cursore regola il volume di sistema.
+- Nella **Home**, **Microfono** silenzia l’ingresso predefinito. Le app che usano altri ingressi possono continuare a registrare.
+- Nella **Home**, **Webcam** chiede conferma a Windows per disabilitare o riabilitare la FaceTime HD compatibile in tutte le app. La barra rossa indica un dispositivo disattivato o silenziato. L’icona bianca indica che il dispositivo è disponibile.
 - **Anteprima del browser** è disattivata di default. Con `--browser-preview`, quando trascini il cursore e il titolo corrisponde al contenuto, HaloDeck può mostrare un ritaglio centrale della finestra Chrome o Edge in primo piano. Il ritaglio resta in memoria e può includere altri elementi della pagina. I video protetti possono apparire neri.
 - **File locali** come i log e i preferiti possono contenere percorsi personali. Evita di allegarli alle segnalazioni pubbliche.
 

@@ -15,7 +15,7 @@ static class HardwareSetup
     static readonly bool Italian = UiLanguage.Italian;
     static string T(string it, string en) => Italian ? it : en;
 
-    internal const string Version = "0.8.1";
+    internal const string Version = "0.9.0";
     internal static bool Installed(string directory)
     {
         try
@@ -135,6 +135,10 @@ static class HardwareSetup
             foreach (var file in Directory.GetFiles(Path.Combine(Root,"Source","suite")))
                 if (Path.GetExtension(file) is ".cs" or ".csproj")
                     File.Copy(file,Path.Combine(suite,Path.GetFileName(file)));
+            var browser = Directory.CreateDirectory(Path.Combine(dir,"browser")).FullName;
+            foreach (var file in Directory.GetFiles(Path.Combine(Root,"browser")))
+                if (Path.GetExtension(file) is ".js" or ".json" or ".html")
+                    File.Copy(file,Path.Combine(browser,Path.GetFileName(file)));
             progress.Report(T("1/4  Verifica dei sorgenti hardware", "1/4  Checking hardware sources"));
             foreach (string line in File.ReadAllLines(Path.Combine(Root, "Source", "upstream.txt")))
             {

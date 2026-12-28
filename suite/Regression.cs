@@ -1,3 +1,4 @@
+using WindowsTouchBar.Events;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,6 +24,93 @@ partial class FarinaBook
             Require(Swipe.Tests(), "gestures");
             FnOverlay.Check();
             AppStrip.Check();
+            Require(MeetingMonitor.Service("Zoom")=="Zoom" && MeetingMonitor.Service("CiscoCollabHost")=="Webex" &&
+                MeetingMonitor.Service("MS-Teams")=="Teams" && MeetingMonitor.Service("chrome")==null,"app allowlist");
+            var buttons = new MeetingMonitor.Buttons();
+            buttons.Add("Disattiva audio (Ctrl+M)",true,null);
+            buttons.Add("Start video",true,null);
+            buttons.Add("Join meeting",true,null);
+            Require(buttons.Recognized && !buttons.Joined && buttons.On==1,"prejoin state");
+            buttons.Add("Lascia riunione",true,null);
+            Require(buttons.Joined && (buttons.Caps & 511)==19,"Webex IT leave without article");
+            buttons.Add("End meeting for all",true,null);
+            buttons.Add("Share",false,null);
+            buttons.Add("Mute",true,null);
+            Require(buttons.Joined && (buttons.Caps & 511)==18,"disabled/ambiguous");
+            long now=Environment.TickCount64;
+            void Report(string id,bool joined,bool visible,bool focused,bool pip=false) =>
+                MeetingMonitor.Update(id,id,"Webex",joined,pip,511,3,visible,focused,0,(_,_)=>{});
+            void Select(bool panel=false,bool web=true) => MeetingMonitor.Select(100,panel,web,now);
+            Report("a",false,true,true);
+            Select();
+            Require((int)Meeting.Current.Caps==3,"lobby allowed mask");
+            Report("a",true,true,true);
+            Select();
+            var active=Meeting.Current;
+            Report("a",true,true,false);
+            MeetingMonitor.Select(0,false,false,now);
+            Select(true,false);
+            Require(Meeting.Current==active,"Win+A keeps foreground through transient focus loss");
+            Select(false,false);
+            Require(Meeting.Current==null && Meeting.InBackground,"Home on app switch");
+            Select(true,false);
+            Require(Meeting.Current==null,"Win+A after switching to another app");
+            Report("a",true,true,true);
+            Select();
+            Report("a",true,true,false);
+            MeetingMonitor.Select(101,false,true,now);
+            Select(true,false);
+            Require(Meeting.Current==null,"other browser window clears previous meeting");
+            Report("a",true,false,false,true);
+            Select(false,false);
+            Require(Meeting.Current?.Pip==true,"PiP");
+            Report("secondPip",true,false,false,true);
+            Select(false,false);
+            Require(Meeting.Current?.Id=="a","second PiP must not steal controls");
+            MeetingMonitor.Remove("secondPip");
+            Report("b",true,true,true);
+            Select();
+            Require(Meeting.Current?.Id=="b","foreground priority");
+            var bar=new MeetingBar();
+            int commands=0;
+            Meeting.Dispatch=(_,key)=>commands++;
+            void Touch(TouchEventType type,int x,long tick) => bar.Touch(Meeting.Current,type,x,2008,tick,_=>{});
+            void Hold(int duration) {
+                Touch(TouchEventType.TouchDown,1888,0);
+                Touch(TouchEventType.TouchUp,1888,duration);
+            }
+            Hold(1199);
+            Touch(TouchEventType.TouchDown,1888,0);
+            Touch(TouchEventType.TouchMove,700,460);
+            Touch(TouchEventType.TouchUp,1888,1599);
+            Require(commands==0,"short or cancelled leave");
+            Touch(TouchEventType.TouchDown,1888,0);
+            MeetingMonitor.Update("b","b","Webex",true,false,3,3,true,true,0,(_,_)=>{});
+            Select();
+            Touch(TouchEventType.TouchMove,1888,1000);
+            Report("b",true,true,true);
+            Select();
+            Touch(TouchEventType.TouchUp,1888,1450);
+            Require(commands==0,"leave cancelled when toolbar disappears");
+            Hold(1400);
+            Require(commands==1,"hold to leave");
+            Touch(TouchEventType.TouchDown,460,0);
+            MeetingMonitor.Remove("b");
+            Select();
+            Touch(TouchEventType.TouchUp,460,300);
+            Require(commands==1,"session changed");
+            MeetingMonitor.Select(100,false,true,now+6000);
+            Require(Meeting.Current==null && !Meeting.InBackground,"heartbeat expired");
+            Meeting.Dispatch=null;
+            foreach (int length in new[]{-1,0,1,4097}) {
+                using var bad=new MemoryStream(BitConverter.GetBytes(length));
+                bool rejected=false;
+                try { MeetingBridge.Read(bad,CancellationToken.None).GetAwaiter().GetResult(); }
+                catch(InvalidDataException) { rejected=true; }
+                Require(rejected,"reject invalid message length");
+            }
+            MeetingBridge.Check().GetAwaiter().GetResult();
+            Require(MeetingBridge.Forward("chrome-extension://other/").GetAwaiter().GetResult()==2,"origin");
             var win = new FarinaBook();
             var box = win.Box(win.root, 0, 0, 30, 30, 0, Brushes.Transparent);
             int clicks = 0;

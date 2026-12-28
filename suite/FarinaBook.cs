@@ -76,7 +76,7 @@ partial class FarinaBook : Window
     {
         get
         {
-            return new[] { T("Panoramica", "Overview"), "HaloDeck", "Trackpad", T("Schermo", "Display"), T("Audio", "Sound"), T("Rete", "Network"), T("Energia", "Power"), T("Preferenze", "Preferences"), T("Mixer applicazioni", "App mixer"), T("Luce tastiera", "Keyboard backlight") };
+            return new[] { T("Panoramica", "Overview"), "HaloDeck", "Trackpad", T("Schermo", "Display"), T("Audio", "Sound"), T("Rete", "Network"), T("Energia", "Power"), T("Preferenze", "Preferences"), T("Mixer applicazioni", "App mixer"), T("Luce tastiera", "Keyboard backlight"), T("Riunione", "Meeting") };
         }
     }
     string[] glyph = { "\uE80F", "\uE765", "\uEFA5", "\uE7F4", "\uE767", "\uE701", "\uE83F", "\uE713" };
@@ -225,10 +225,11 @@ partial class FarinaBook : Window
     void Follow()
     {
         var h = GetForegroundWindow();
+        var name = new System.Text.StringBuilder(80);
+        if (h != IntPtr.Zero) GetClassName(h, name, 80);
+        FollowCall(h, name.ToString() == "ControlCenterWindow");
         if (h == IntPtr.Zero || popup > 0 || dragging)
             return;
-        var name = new System.Text.StringBuilder(80);
-        GetClassName(h, name, 80);
         if (name.ToString() == "ControlCenterWindow")
         {
             if (skip)
@@ -239,7 +240,7 @@ partial class FarinaBook : Window
                 dock = true;
                 Passive(true);
                 ShowActivated = false;
-                Navigate(0);
+                Navigate(Meeting.Current==null ? 0 : 10);
                 Show();
                 Place();
                 Refresh(false);
@@ -307,7 +308,9 @@ partial class FarinaBook : Window
         Entry(3, micMute ? "\uEC54" : "\uE720", T("Microfono", "Microphone"), () => { if (micro >= 0) Sound(true, -1); else Navigate(4); }, micro < 0 ? "" : micMute ? "Off" : "On");
         Entry(4, "\uE722", T("Webcam", "Camera"), () => { if (privacy.Cam >= 0) Camera(); else Navigate(4); }, privacy.Cam < 0 ? "" : privacy.Cam == 1 ? "On" : "Off");
         Entry(5, glyph[6], labels[6], () => Navigate(6));
-        ry = 304;
+        drawnCall = Meeting.Current;
+        Entry(6, "\uE714", labels[10], () => Navigate(10));
+        ry = 345;
     }
 
     void Hot(Canvas c)
@@ -443,6 +446,9 @@ partial class FarinaBook : Window
         ry = 57;
         switch (page)
         {
+            case 10:
+                MeetingPanel();
+                break;
             case 9:
                 Range(labels[9], keyboard, 0, 100, SetKeyboard);
                 break;
@@ -525,7 +531,7 @@ partial class FarinaBook : Window
                 Row(T("Lingua", "Language"), en ? "English" : "Italiano");
                 foreach (int p in new[] { 3, 4, 5 })
                     Row(labels[p], "›", () => Navigate(p));
-                Row(T("Versione", "Version"), "FarinaBook 0.8.1  ·  " + T("Anteprima", "Preview"));
+                Row(T("Versione", "Version"), "FarinaBook 0.9.0  ·  " + T("Anteprima", "Preview"));
                 Row(T("Modello", "Model"), model);
                 Row(T("Esci da FarinaBook", "Quit FarinaBook"), T("Ferma barra e gesti", "Stops bar and gestures"), () => Close());
                 break;
@@ -624,7 +630,7 @@ partial class FarinaBook : Window
 
             }
             catch { }
-            _ = Dispatcher.BeginInvoke(new Action(() => { busy = false; if (!dragging && !writing && popup == 0 && Mouse.LeftButton != MouseButtonState.Pressed && Mouse.Captured == null) Draw(); if (testing) { for (int i = 1; i <= 9; i++) { Navigate(i); UpdateLayout(); } Navigate(previewPage); UpdateLayout(); var img = new RenderTargetBitmap((int)root.Width, (int)root.Height, 96, 96, PixelFormats.Pbgra32); img.Render(root); var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(img)); using (var f = File.Create(IO.Combine(AppDomain.CurrentDomain.BaseDirectory, "preview.png"))) png.Save(f); Close(); } }));
+            _ = Dispatcher.BeginInvoke(new Action(() => { busy = false; if (!dragging && !writing && popup == 0 && Mouse.LeftButton != MouseButtonState.Pressed && Mouse.Captured == null) Draw(); if (testing) { for (int i = 1; i <= 10; i++) { Navigate(i); UpdateLayout(); } Navigate(previewPage); UpdateLayout(); var img = new RenderTargetBitmap((int)root.Width, (int)root.Height, 96, 96, PixelFormats.Pbgra32); img.Render(root); var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(img)); using (var f = File.Create(IO.Combine(AppDomain.CurrentDomain.BaseDirectory, "preview.png"))) png.Save(f); Close(); } }));
         });
     }
     Swipe swipe;
@@ -639,7 +645,7 @@ partial class FarinaBook : Window
         if (cls.ToString() == "ControlCenterWindow")
         {
             Follow();
-            Navigate(0);
+            Navigate(Meeting.Current==null ? 0 : 10);
             return;
         }
         foreach (var k in new[] { 16, 17, 18, 91, 92, 65 })
@@ -710,6 +716,16 @@ partial class FarinaBook : Window
     static void Main(string[] args)
     {
 
+        if (args.Length > 0 && args[0].StartsWith("chrome-extension:", StringComparison.OrdinalIgnoreCase))
+        {
+            Environment.ExitCode = MeetingBridge.Forward(args[0],args.Length==3 && args[1]=="--test-pipe" && Guid.TryParse(args[2],out var pipe) ? pipe : null).GetAwaiter().GetResult();
+            return;
+        }
+        if (args.Length == 1 && args[0] is "--register-meetings" or "--unregister-meetings")
+        {
+            Environment.ExitCode = MeetingBridge.Register(args[0]=="--unregister-meetings");
+            return;
+        }
         if (args.Contains("--self-test"))
         {
             Environment.ExitCode = Regression();
@@ -727,7 +743,8 @@ partial class FarinaBook : Window
         en = args.Contains("--en") || (!args.Contains("--it") && !UiLanguage.Italian);
         if (testing)
         {
-            if (previewPage < 0 || previewPage > 9) { Environment.ExitCode = 2; return; }
+            if (args.Contains("--meeting-demo")) Meeting.Current=CallState.Sample;
+            if (previewPage < 0 || previewPage > 10) { Environment.ExitCode = 2; return; }
             new Application().Run(new FarinaBook());
             return;
         }
@@ -757,12 +774,13 @@ partial class FarinaBook : Window
         win.Opacity = 1;
         if (!args.Contains("--tray"))
             win.Reveal();
+        MeetingMonitor.Start();
         HaloEngine.Start(args.Contains("--browser-preview"));
         try
         {
             app.Run();
         }
-        finally { HaloEngine.Stop(); w.Unregister(null); }
+        finally { MeetingMonitor.Stop(); HaloEngine.Stop(); w.Unregister(null); }
         if (win.restart)
         {
             signal.Dispose();
