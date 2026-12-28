@@ -5,8 +5,10 @@ using WindowsTouchBar.Events;
 sealed class DesktopBar : Form
 {
     readonly PictureBox panel = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.StretchImage };
-    public DesktopBar(int width, int height, ConcurrentQueue<TouchEventArgs> input)
+    protected override bool ShowWithoutActivation => !Enabled;
+    public DesktopBar(int width, int height, ConcurrentQueue<TouchEventArgs> input, bool smoke = false)
     {
+        if (smoke) Enabled = false;
         Text = "HaloDeck   •   Desktop";
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;

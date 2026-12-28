@@ -34,6 +34,7 @@ sealed class Swipe : NativeWindow, IDisposable
         if (pp != IntPtr.Zero)
             Marshal.FreeHGlobal(pp);
         pp = device = IntPtr.Zero;
+        gesture.state = 0;
         links.Clear();
         xmax = ymax = 0;
         uint n = 0, s = (uint)Marshal.SizeOf(typeof(Dev));
@@ -72,6 +73,12 @@ sealed class Swipe : NativeWindow, IDisposable
                     }
                     if (page == 1 && usage == 49)
                         ymax = max;
+                }
+                if (links.Count < 2 || xmax <= 0 || ymax <= 0)
+                {
+                    links.Clear();
+                    xmax = ymax = 0;
+                    continue;
                 }
                 device = d.handle;
                 pp = mem;
@@ -117,7 +124,7 @@ sealed class Swipe : NativeWindow, IDisposable
                 state = 0;
                 return result;
             }
-            if (n > 2 || state == 3)
+            if (n > 2 || state == 3 || (state != 0 && win != window))
             {
                 state = 3;
                 return 0;
@@ -139,7 +146,7 @@ sealed class Swipe : NativeWindow, IDisposable
                 return 0;
             }
             int dx = a - x, dy = Math.Abs(b - y), elapsed = unchecked(now - start);
-            if (win != window || elapsed > 750 || dy > 850 || Math.Abs(gap - sep) > 950 || (dy > 390 && dy > Math.Abs(dx)))
+            if (elapsed > 750 || dy > 850 || Math.Abs(gap - sep) > 950 || (dy > 390 && dy > Math.Abs(dx)))
             {
                 state = 3;
                 return 0;
@@ -213,8 +220,11 @@ sealed class Swipe : NativeWindow, IDisposable
         }
         var win = GetForegroundWindow();
         foreach (int key in keys)
-        if (GetAsyncKeyState(key) < 0 && n > 0)
-            gesture.state = 3;
+        {
+            if (GetAsyncKeyState(key) >= 0) continue;
+            gesture.state = n == 0 ? 0 : 3;
+            return;
+        }
         int d = gesture.Step(n, x / 2, y / 2, gap, Environment.TickCount, win);
         if (d != 0 && Allowed(win))
         {
@@ -313,5 +323,19 @@ sealed class Swipe : NativeWindow, IDisposable
         g.Step(n, 4500 + dx, 2000 + dy, 1100 + zoom, wait, h);
         return g.Step(0, 0, 0, 0, wait + 10, switchWindow ? IntPtr.Zero : h);
     }
-    public static bool Tests() => Test(3000, 0, 0, 2, 200, false) == 1 && Test(-3000, 0, 0, 2, 200, false) == -1 && Test(1000, 0, 0, 2, 200, false) == 0 && Test(3100, 1600, 0, 2, 200, false) == 0 && Test(3000, 0, 1500, 2, 200, false) == 0 && Test(3000, 0, 0, 3, 200, false) == 0 && Test(3000, 0, 0, 2, 900, false) == 0 && Test(3000, 0, 0, 2, 200, true) == 0;
+    static bool CancelledAfterArm()
+    {
+        foreach (bool changeWindow in new[]{ true, false })
+        {
+            var g = new Gesture();
+            var app = new IntPtr(1);
+            g.Step(2, 3000, 2000, 1100, 0, app);
+            g.Step(2, 5900, 2000, 1100, 100, app);
+            if (changeWindow) g.Step(1, 0, 0, 0, 120, new IntPtr(2));
+            else g.Step(2, 4400, 2000, 1100, 120, app);
+            if (g.Step(0, 0, 0, 0, 150, app) != 0) return false;
+        }
+        return true;
+    }
+    public static bool Tests() => CancelledAfterArm() && Test(3000, 0, 0, 2, 200, false) == 1 && Test(-3000, 0, 0, 2, 200, false) == -1 && Test(1000, 0, 0, 2, 200, false) == 0 && Test(3100, 1600, 0, 2, 200, false) == 0 && Test(3000, 0, 1500, 2, 200, false) == 0 && Test(3000, 0, 0, 3, 200, false) == 0 && Test(3000, 0, 0, 2, 900, false) == 0 && Test(3000, 0, 0, 2, 200, true) == 0;
 }

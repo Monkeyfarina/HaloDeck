@@ -1,8 +1,8 @@
 # FarinaBook per Windows 11
 
-[Scarica FarinaBook-Setup.exe](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.8.0/FarinaBook-Setup.exe) · [Note e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.8.0) · [English](../README.md)
+[Scarica FarinaBook-Setup.exe](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.8.1/FarinaBook-Setup.exe) · [Note e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.8.1) · [English](../README.md)
 
-Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La versione 0.8.0 è una beta per Windows 11 x64 e non ha una firma digitale.
+Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La versione 0.8.1 è una beta per Windows 11 x64 e non ha una firma digitale.
 
 1. Scegli **Italiano** e decidi se avviare FarinaBook all’accesso.
 2. Avvia **FarinaBook** da Start. Premi **Win+A** o fai clic sull’area del volume. La colonna si apre accanto alle impostazioni rapide. Per chiuderla basta chiudere il pannello Windows.
@@ -14,6 +14,10 @@ Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La ver
 Su un Mac già [predisposto con USB/IP](HARDWARE.md), apri **Win+A → HaloDeck → Configura**. Conferma la compilazione sul PC. Servono Internet e circa 2 GB liberi. L’installer non modifica i driver Apple. Dopo un aggiornamento ripeti la configurazione hardware.
 
 Il tasto fisico Fn richiede **HaloDeck Fn - Attiva** nel menu Start e la conferma di amministratore. Il componente è facoltativo e separato. Per disattivarlo scegli **HaloDeck Fn - Rimuovi**. La suite funziona anche senza Fn. Fotocamera, retroilluminazione e gesti dipendono dall’hardware e dai driver disponibili.
+
+## Recuperare i preferiti
+
+Se la lista è illeggibile, FarinaBook prova a caricare la copia precedente e mostra un avviso. Verifica le app prima di salvare. I file `preferiti.json.bak` e `preferiti.json.damaged` possono contenere percorsi personali. Conserva una copia separata prima di intervenire manualmente.
 
 ## Aggiornamento e rimozione
 

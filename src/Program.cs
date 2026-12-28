@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
 using System.Collections.Concurrent;
@@ -12,11 +13,11 @@ class HaloDeck
     static void Log(string s)
     {
         try { File.WriteAllText("status.txt", DateTime.Now + " " + s); }
-        catch (IOException) { /* A status reader must not interrupt rendering. */ }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.WriteLine(e.Message); }
     }
     [STAThread]
     static int Main(string[] args) => Run(args, CancellationToken.None);
-    internal static int Run(string[] args, CancellationToken stop)
+    internal static int Run(string[] args, CancellationToken stop, PanelLink? link = null)
     {
         bool embedded = stop.CanBeCanceled;
         if (!embedded)
@@ -38,13 +39,15 @@ class HaloDeck
             new Favorites().SelectApps(true);
             return 0;
         }
+        // Exercise the real preview form with simulated data even while the physical renderer is running.
+        bool smoke = !embedded && args.Contains("--smoke-desktop");
         bool desktop = args.Contains("--desktop");
-        bool test = args.Contains("--test");
+        bool test = smoke || args.Contains("--test");
 #if !HARDWARE
         desktop = true;
 #endif
         if (test)
-            desktop = false;
+            desktop = smoke;
         bool enablePreview = args.Contains("--browser-preview");
         using var unique = new Mutex(true, "Local" + (char)92 + (test ? "HaloDeckCheck" : "HaloDeckPanel"), out var first);
         if (!first && !test && !embedded)
@@ -63,7 +66,7 @@ class HaloDeck
             int w = dev?.Width ?? 2008, h = dev?.Height ?? 60;
             if (w < 1800 || h != 60)
                 throw new Exception("Unexpected dimensions");
-            using var window = desktop ? new DesktopBar(w, h, q) : null;
+            using var window = desktop ? new DesktopBar(w, h, q, smoke) : null;
             using var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
             using var font = new Font("Segoe UI Semibold", 24, FontStyle.Regular, GraphicsUnit.Pixel);
             using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
@@ -86,6 +89,7 @@ class HaloDeck
             int page = 0, theme = 0, down = -1, cpu = 0, touches = 0;
             var strip = new AppStrip(w);
             Tile[]? visible = null;
+            int lastFavorites = -1;
             if (test)
                 AppStrip.Check();
             var privacy = new Privacy();
@@ -137,7 +141,7 @@ class HaloDeck
                     throw new Exception("Slider");
             }
             GetSystemTimes(out long i, out long k, out long u);
-            for (int frame = 0; !stop.IsCancellationRequested && (embedded || !File.Exists("stop.flag")); frame++)
+            for (int frame = 0; !stop.IsCancellationRequested && (test || embedded || !File.Exists("stop.flag")); frame++)
             {
                 if (tray != null)
                 {
@@ -145,7 +149,8 @@ class HaloDeck
                     if (quitting)
                         break;
                 }
-                if (!test && File.Exists("open-favorites.flag"))
+                if (link?.TakeEdit() == true) fav.Edit();
+                if (!test && !embedded && File.Exists("open-favorites.flag"))
                 {
                     try
                     {
@@ -154,8 +159,9 @@ class HaloDeck
                     }
                     catch (IOException) { }
                 }
-                if (dev != null && !dev.Ready())
+                if (dev != null && !dev.Ready(link))
                 {
+                    link?.Offline();
                     down = -1;
                     drag = 0;
                     browser.Dispose();
@@ -179,6 +185,13 @@ class HaloDeck
                     q.Clear();
                     if (fn.Active) dev?.WakeForFn();
                     Log(fn.Active ? "Fn down" : "Fn up");
+                }
+                if (drag == 2 && (origin.Id != track.Id || !track.Seek))
+                {
+                    down = -1;
+                    drag = 0;
+                    hold = 0;
+                    browser.Dispose();
                 }
                 if (!test && !fn.Active && down < 0)
                 {
@@ -222,6 +235,7 @@ class HaloDeck
                         drag = 0;
                         continue;
                     }
+                    if (e.X < 0 || e.X >= w) { down = -1; drag = 0; browser.Dispose(); continue; }
                     int slot = Slot(e.X, page);
                     if (e.TouchEventType == TouchEventType.TouchDown)
                     {
@@ -241,12 +255,13 @@ class HaloDeck
                             if (slot >= 2 && slot < 10)
                                 drag = 1;
                         }
-                        if (page == 5 && slot >= 3 && slot < 9 && track.Seek)
+                        if (page == 5 && slot >= 3 && player.Rejected <= tick && slot < 9 && track.Seek)
                         {
                             drag = 2;
                             origin = track;
-                            lock (player.Gate)
-                                browser.Begin(player.Title);
+                            if (enablePreview)
+                                lock (player.Gate)
+                                    browser.Begin(player.Title);
                         }
                     }
                     if (down < 0)
@@ -257,7 +272,8 @@ class HaloDeck
                         if (up)
                         {
                             int key = FunctionKey(e.X);
-                            if (key != 0 && key == FunctionKey(down)) Press(key);
+                            if (key != 0 && key == FunctionKey(down))
+                                Press(key);
                             touches++;
                             down = -1;
                         }
@@ -321,6 +337,13 @@ class HaloDeck
                     if (!up)
                         continue;
                     touches++;
+                    // A tap crossing into another cell must not activate its neighbour.
+                    // Keep the deliberate horizontal page swipe and slider drags.
+                    if (slot != Slot(down, page) && (page is 4 or 5 or 6 || Math.Abs(e.X - down) <= 110))
+                    {
+                        down = -1;
+                        continue;
+                    }
                     if (page == 4)
                     {
                         if (slot == 0 || slot == 11)
@@ -360,7 +383,7 @@ class HaloDeck
                         int key = FunctionKey(e.X);
                         if (key == 0)
                             page = 0;
-                        else
+                        else if (FunctionKey(down) == key)
                             Press(key);
                     }
                     else if (page == 7)
@@ -763,7 +786,7 @@ class HaloDeck
                         break;
                     if (frame % 30 == 0)
                         Log("Desktop frame=" + frame);
-                    if (frame >= 4 && args.Contains("--smoke-desktop"))
+                    if (frame >= 4 && smoke)
                         break;
                     Thread.Sleep(drag == 0 ? 41 : 12);
                     continue;
@@ -798,7 +821,11 @@ class HaloDeck
                         UsbIpTouchBarTransport.BuildFrame(buf, w, h, 1);
                     }
                     else
-                        dev!.SubmitRgbaFrame(data.Scan0, w * h * 4);
+                        if (!dev!.SubmitRgbaFrame(data.Scan0, w * h * 4))
+                        {
+                            link?.Offline();
+                            continue;
+                        }
                 }
                 finally { bmp.UnlockBits(data); }
                 if (test)
@@ -816,8 +843,14 @@ class HaloDeck
                     }
                     continue;
                 }
-                if (frame % 30 == 0)
-                    Log($"Live {w}x{h} frame={frame} touches={touches} page={page} screen={display.Level} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}");
+                if (frame % 30 == 0 || link?.Status == "" || lastFavorites != fav.Tiles.Length)
+                {
+                    bool newlyConnected = link?.Status == "";
+                    var state = $"Live {w}x{h} frame={frame} touches={touches} page={page} screen={display.Level} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}";
+                    link?.Online(state);
+                    if (newlyConnected || frame % 150 == 0 || lastFavorites != fav.Tiles.Length) Log(state);
+                    lastFavorites = fav.Tiles.Length;
+                }
                 Thread.Sleep(drag == 0 && strip.Target == strip.Offset ? 45 : 12);
             }
             Log("Stopped");

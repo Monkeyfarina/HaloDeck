@@ -5,6 +5,7 @@ ManifestDPIAware true
 !include "x64.nsh"
 !include "WinVer.nsh"
 !include "FileFunc.nsh"
+!include "Sections.nsh"
 !define MUI_LANGDLL_ALLLANGUAGES
 !define MUI_LANGDLL_WINDOWTITLE "FarinaBook"
 !define MUI_LANGDLL_INFO "Choose your language / Scegli la lingua"
@@ -14,10 +15,10 @@ InstallDir "$LOCALAPPDATA\Programs\FarinaBook"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
 !insertmacro MUI_RESERVEFILE_LANGDLL
-VIProductVersion "0.8.0.0"
+VIProductVersion "0.8.1.0"
 VIAddVersionKey "ProductName" "FarinaBook"
 VIAddVersionKey "FileDescription" "FarinaBook Setup (Windows x64)"
-VIAddVersionKey "FileVersion" "0.8.0"
+VIAddVersionKey "FileVersion" "0.8.1"
 VIAddVersionKey "LegalCopyright" "FarinaBook contributors"
 !define MUI_ICON "..\src\HaloDeck.ico"
 !define MUI_UNICON "..\src\HaloDeck.ico"
@@ -42,6 +43,8 @@ LangString Ready ${LANG_ENGLISH} "Press Win+A and select HaloDeck to set up a pr
 LangString Ready ${LANG_ITALIAN} "Premi Win+A e seleziona HaloDeck per configurare una Touch Bar predisposta o provare l’anteprima. Fn fisico è facoltativo e richiede privilegi amministrativi. Per uscire usa l’ingranaggio di FarinaBook."
 LangString Start ${LANG_ENGLISH} "Open FarinaBook"
 LangString Start ${LANG_ITALIAN} "Apri FarinaBook"
+LangString KeepFn ${LANG_ENGLISH} "The optional Fn helper is shared with HaloDeck. Remove it as well? Choose No to keep it."
+LangString KeepFn ${LANG_ITALIAN} "Il componente Fn è condiviso con HaloDeck. Vuoi rimuoverlo? Scegli No per mantenerlo."
 LangString Auto ${LANG_ENGLISH} "Start FarinaBook at sign-in"
 LangString Auto ${LANG_ITALIAN} "Avvia FarinaBook con Windows"
 LangString CloseFirst ${LANG_ENGLISH} "Quit FarinaBook from Win+A and close HaloDeck first."
@@ -62,6 +65,7 @@ FunctionEnd
   ${If} $0 != 0
   ${OrIf} $2 != 0
   ${OrIf} $1 != 0
+    SetErrorLevel 2
     MessageBox MB_OK "$(CloseFirst)" /SD IDOK
     Abort
   ${EndIf}
@@ -93,6 +97,12 @@ Function .onInit
     ClearErrors
   ${Else}
     !insertmacro MUI_LANGDLL_DISPLAY
+  ${EndIf}
+  ; On upgrade, respect an existing installation with sign-in disabled.
+  ReadRegStr $4 HKCU "${KEY}" "InstallLocation"
+  ${If} $4 == $INSTDIR
+  ${AndIfNot} ${FileExists} "$SMSTARTUP\FarinaBook Suite.lnk"
+    !insertmacro UnselectSection 1
   ${EndIf}
   ReadRegStr $3 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
   ${IfNot} ${RunningX64}
@@ -140,7 +150,7 @@ Section "FarinaBook + HaloDeck" Main
   CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Fn - $(FnOn).lnk" "$INSTDIR\FnSetup.exe" "--enable"
   CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Fn - $(FnOff).lnk" "$INSTDIR\FnSetup.exe" "--remove"
   WriteRegStr HKCU "${KEY}" "DisplayName" "FarinaBook"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.8.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.8.1"
   WriteRegStr HKCU "${KEY}" "Publisher" "FarinaBook contributors"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\FarinaBook.exe"
@@ -161,7 +171,11 @@ Section "Uninstall"
     IfFileExists "$PROGRAMFILES64\HaloDeckFn\HaloDeckFn.exe" 0 skipFn
     IfSilent skipFn
     IfFileExists "$INSTDIR\isolated-test.flag" skipFn
+    MessageBox MB_YESNO|MB_DEFBUTTON2 "$(KeepFn)" IDNO skipFn
+    ClearErrors
     ExecWait '"$INSTDIR\FnSetup.exe" --remove' $1
+    IfErrors 0 +2
+      Abort
     ${If} $1 != 0
       Abort
     ${EndIf}
@@ -179,6 +193,7 @@ Section "Uninstall"
   Delete "$INSTDIR\language.txt"
   !include "${STAGE}\remove.nsh"
   Delete "$INSTDIR\Hardware\HidSharp.dll"
+  Delete "$INSTDIR\Hardware\ready.txt.tmp"
   Delete "$INSTDIR\Hardware\ready.txt"
   RMDir "$INSTDIR\Hardware"
   Delete "$INSTDIR\Uninstall.exe"

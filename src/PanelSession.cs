@@ -148,10 +148,16 @@ sealed class PanelSession : NativeWindow, IDisposable
         base.WndProc(ref m);
     }
 
-    public bool Ready()
+    public bool Ready(PanelLink? link = null)
     {
         Application.DoEvents();
-        if (File.Exists("reconnect.flag"))
+        if (link?.TakeReconnect() == true)
+        {
+            // A retry also interrupts an outstanding USB backoff without faking a power event.
+            reconnectAt = Math.Max(1, Now);
+            wakeOnConnect = !dark;
+        }
+        if (link == null && File.Exists("reconnect.flag"))
         {
             try
             {
@@ -263,14 +269,15 @@ sealed class PanelSession : NativeWindow, IDisposable
         return false;
     }
 
-    public void SubmitRgbaFrame(IntPtr ptr, int count)
+    public bool SubmitRgbaFrame(IntPtr ptr, int count)
     {
         try
         {
             current!.SubmitRgbaFrame(ptr, count);
             lastFrame = Now;
+            return true;
         }
-        catch (Exception e) { Note("frame " + e.GetType().Name); Interlocked.Exchange(ref failed, 1); }
+        catch (Exception e) { Note("frame " + e.GetType().Name); Interlocked.Exchange(ref failed, 1); return false; }
     }
     public void Dispose()
     {

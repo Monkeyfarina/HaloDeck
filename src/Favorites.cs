@@ -33,12 +33,22 @@ sealed class Favorites
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
     static extern void SHCreateItemFromParsingName(string path, IntPtr ctx, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out Factory factory);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+    // Only the known Epic launch target is supported outside AppsFolder.
+    internal const string Fortnite = "com.epicgames.launcher://apps/fn%3A4fe75bbc5a674f4f9b356b5c90567da5%3AFortnite?action=launch&silent=true";
+    static string EpicBinary => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        @"Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteBootstrapper.exe");
     const string prefix = @"shell:AppsFolder\";
     static string Target(Entry app) => System.IO.Path.IsPathFullyQualified(app.Path) ? app.Path : prefix + app.Path;
     static Bitmap Picture(Entry e)
     {
         try
         {
+            if (e.Path == Fortnite)
+            {
+                using var icon = Icon.ExtractAssociatedIcon(EpicBinary);
+                using var bmp = icon?.ToBitmap();
+                if (bmp != null) return new Bitmap(bmp,48,48);
+            }
             Guid guid = typeof(Factory).GUID;
             SHCreateItemFromParsingName(Target(e), IntPtr.Zero, ref guid, out var factory);
             try
@@ -81,6 +91,7 @@ sealed class Favorites
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
         dynamic folder = shell.NameSpace("shell:AppsFolder");
         var apps = new List<Entry>();
+        if (File.Exists(EpicBinary)) apps.Add(new Entry("Fortnite", Fortnite));
         foreach (dynamic item in folder.Items())
         {
             try
@@ -97,6 +108,35 @@ sealed class Favorites
     public volatile Tile[] Tiles = [];
     public volatile string Note = "";
     int opened;
+    readonly object loadGate = new();
+    bool loaded, damaged;
+    internal static Entry[] Parse(string data)
+    {
+        var list = JsonSerializer.Deserialize<Entry?[]>(data);
+        if (list == null || list.Length > 9 || list.Any(e => e == null ||
+            string.IsNullOrWhiteSpace(e.Name) || string.IsNullOrWhiteSpace(e.Path)))
+            throw new InvalidDataException("Invalid favorites");
+        return list.OfType<Entry>().DistinctBy(e => e.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+    static Entry[] ReadEntries(string path)
+    {
+        if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException("Favorites too large");
+        return Parse(File.ReadAllText(path));
+    }
+    internal void Save(IReadOnlyCollection<Entry> selected)
+    {
+        var pending = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            var json = JsonSerializer.Serialize(selected);
+            Parse(json);
+            File.WriteAllText(pending, json);
+            if (!File.Exists(file)) File.Move(pending, file);
+            else File.Replace(pending, file, damaged ? file + ".damaged" : file + ".bak");
+            damaged = false;
+        }
+        finally { if (File.Exists(pending)) File.Delete(pending); }
+    }
     volatile Form? picker;
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr handle, int command);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr handle);
@@ -142,10 +182,25 @@ sealed class Favorites
             if (Tiles.Length == 0)
                 throw new Exception("No applications");
         }
-        else if (File.Exists(file))
+        else lock (loadGate)
         {
-            var list = JsonSerializer.Deserialize<Entry[]>(File.ReadAllText(file)) ?? [];
-            Tiles = list.Take(9).Select(x => new Tile(x, Picture(x))).ToArray();
+            if (loaded) return;
+            try
+            {
+                if (File.Exists(file)) Tiles = ReadEntries(file).Select(x => new Tile(x, Picture(x))).ToArray();
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+            {
+                damaged = true;
+                Note = UiLanguage.T("Verifica app", "Check apps");
+                try
+                {
+                    if (File.Exists(file + ".bak"))
+                        Tiles = ReadEntries(file + ".bak").Select(x => new Tile(x, Picture(x))).ToArray();
+                }
+                catch (Exception ex) { Debug.WriteLine(ex.Message); }
+            }
+            loaded = true;
         }
     }
     public void Tap(int slot)
@@ -158,6 +213,12 @@ sealed class Favorites
             {
                 try
                 {
+                    if (app.Path == Fortnite)
+                    {
+                        Process.Start(new ProcessStartInfo(Fortnite) { UseShellExecute = true });
+                        Note = "";
+                        return;
+                    }
                     dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
                     dynamic folder = shell.NameSpace("shell:AppsFolder");
                     foreach (dynamic item in folder.Items())
@@ -187,6 +248,7 @@ sealed class Favorites
         var cancel = new Button { Text = UiLanguage.T("Annulla", "Cancel"), Bounds = new Rectangle(250, 555, 130, 36), DialogResult = DialogResult.Cancel };
         form.Controls.AddRange([search, list, label, done, cancel]);
         form.CancelButton = cancel;
+        if (!test) Load(false);
         var chosen = Tiles.Select(t => t.App).ToList();
         var icons = new Dictionary<Entry, Bitmap>();
         var all = new List<Entry>(chosen);
@@ -228,7 +290,14 @@ sealed class Favorites
             label.Text = $"{chosen.Count}/9   ·   " + UiLanguage.T("Salva per aggiornare la Touch Bar.", "Save to update your Touch Bar.");
             list.Invalidate();
         }
-        list.MouseUp += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(list.IndexFromPoint(e.Location)); };
+        int pressed = -1;
+        list.MouseDown += (_, e) => pressed = e.Button == MouseButtons.Left ? list.IndexFromPoint(e.Location) : -1;
+        list.MouseUp += (_, e) =>
+        {
+            int index = pressed;
+            pressed = -1;
+            if (e.Button == MouseButtons.Left && index >= 0 && list.IndexFromPoint(e.Location) == index) Toggle(index);
+        };
         list.KeyDown += (_, e) => { if (e.KeyCode == Keys.Space) Toggle(list.SelectedIndex); };
         search.TextChanged += (_, _) => Filter();
         done.Click += (_, _) =>
@@ -236,8 +305,7 @@ sealed class Favorites
             try
             {
                 var updated = chosen.Select(x => new Tile(x, Picture(x))).ToArray();
-                File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(chosen));
-                File.Move(file + ".tmp", file, true);
+                Save(chosen);
                 Tiles = updated;
                 form.Close();
             }
@@ -248,8 +316,12 @@ sealed class Favorites
         form.Shown += (_, _) =>
         {
             Reveal(form);
-            all = chosen.Concat(Apps()).DistinctBy(a => a.Path).ToList();
+            bool catalogOk = true;
+            try { all = chosen.Concat(Apps()).DistinctBy(a => a.Path, StringComparer.OrdinalIgnoreCase).ToList(); }
+            catch (Exception ex) { Debug.WriteLine(ex.Message); catalogOk = false; }
             Filter();
+            if (!catalogOk) label.Text = UiLanguage.T("Elenco app non disponibile.", "App list unavailable.");
+            else if (damaged) label.Text = UiLanguage.T("File danneggiato. Verifica le app prima di salvare.", "Damaged file. Check your apps before saving.");
             search.Focus();
             if (test)
             {

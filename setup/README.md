@@ -14,4 +14,6 @@ For isolated testing, create an empty test directory with an isolated-test.flag 
 
 Interactive setup asks for English or Italian. For silent installations pass `/S /LANG=en` or `/S /LANG=it` before `/D=`. If omitted, the previous choice or Windows default applies. The installer stores the two-letter code in `language.txt` next to HaloDeck.exe.
 
+The offline `FarinaBook.exe --self-test` command checks the input, favorites, reconnect and installer state logic without claiming the USB panel. It returns a nonzero exit code on failure. The smoke test uses a disabled desktop preview and simulated input.
+
 Run `./setup/Test.ps1 -Installer ./bin/release/FarinaBook-Setup.exe` to exercise both languages, offline checks and uninstall in a fresh temporary directory. Add `-VerifyHardware` for the network-dependent build test. No physical panel is opened by this test.

@@ -6,12 +6,12 @@
     <ApplicationIcon>../src/HaloDeck.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <DefineConstants Condition="'$(TouchBarRoot)' != ''">$(DefineConstants);HARDWARE</DefineConstants>
-    <Version>0.8.0</Version>
+    <Version>0.8.1</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/HaloDeck.csproj"/>
-    <Compile Include="FarinaBook.cs;Devices.cs;Swipe.cs;HaloEngine.cs"/>
+    <Compile Include="FarinaBook.cs;Devices.cs;Swipe.cs;HaloEngine.cs;Regression.cs"/>
     <PackageReference Include="System.Management" Version="10.0.0" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
 

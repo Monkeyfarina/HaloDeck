@@ -1,7 +1,7 @@
 # FarinaBook
 **A single Windows 11 companion for your Intel MacBook Pro.**
 
-[Download FarinaBook Setup · x64](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.8.0/FarinaBook-Setup.exe) · [Italiano](docs/ITALIANO.md) · [Release notes and checksum](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.8.0) · [Build from source](setup/README.md)
+[Download FarinaBook Setup · x64](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.8.1/FarinaBook-Setup.exe) · [Italiano](docs/ITALIANO.md) · [Release notes and checksum](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.8.1) · [Build from source](setup/README.md)
 
 ![HaloDeck Touch Bar on Windows](docs/cover.png)
 
@@ -13,6 +13,8 @@ Press **Win+A**. FarinaBook opens beside Quick Settings and hides when you dismi
 | **HaloDeck** | Try the on-screen bar or set up a prepared physical Touch Bar. Manage favorite apps, reconnect the panel and check Fn. |
 | **Keyboard, microphone and camera** | Adjust supported keyboard lighting, mute the default mic or change camera availability with Windows confirmation. |
 | **Power and settings** | Check battery and power plan, edit screen and sleep timers, open audio, display and network controls. |
+
+[0.8.1 verification notes](docs/VERIFICATION-0.8.1.md) cover the regression tests, local hardware build and remaining limits.
 
 ## Install
 
@@ -89,8 +91,8 @@ The original prototype ran on a **MacBookPro16,1** with a **2008 × 60** panel u
 
 - **Microphone** toggles the default recording endpoint. Apps using other inputs may still capture sound.
 - **Camera** requests administrator approval to disable or enable the supported FaceTime HD camera across Windows. A red slash indicates mute or disablement. A white icon does not indicate recording.
-- **Browser preview** is off by default. With `--browser-preview`, dragging the timeline may display an in-memory crop of the center of the foreground Chrome or Edge window when the title matches. It can include other page content. Protected video may appear blank.
-- **Local files** include status logs and favorites with app paths. Keep them out of public issues.
+- **Browser preview** is off by default. Pass `--browser-preview` to FarinaBook when starting a prepared physical build to opt in for that session. With `--browser-preview`, dragging the timeline may display an in-memory crop of the center of the foreground Chrome or Edge window when the title matches. It can include other page content. Protected video may appear blank.
+- **Local files** include status logs and favorites with app paths. Keep them out of public issues. A successful edit keeps the previous favorites in `preferiti.json.bak`. If a damaged file is replaced, the original is retained as `preferiti.json.damaged`.
 
 ---
 

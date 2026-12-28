@@ -110,7 +110,19 @@ partial class FarinaBook : Window
         b.Focusable = !dock;
         b.MouseEnter += (s, e) => b.Opacity = .76;
         b.MouseLeave += (s, e) => b.Opacity = 1;
-        b.MouseLeftButtonUp += (s, e) => { e.Handled = true; Run(act); };
+        b.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            b.CaptureMouse();
+        };
+        b.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!b.IsMouseCaptured) return;
+            e.Handled = true;
+            var point = e.GetPosition(b);
+            b.ReleaseMouseCapture();
+            if (new Rect(b.RenderSize).Contains(point)) Run(act);
+        };
         b.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { e.Handled = true; Run(act); } };
     }
     void Run(Action a)
@@ -196,6 +208,7 @@ partial class FarinaBook : Window
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     struct RECT
     {
         public int left, top, right, bottom;
@@ -239,13 +252,18 @@ partial class FarinaBook : Window
             skip = false;
             if (dock)
             {
-                if (h == new System.Windows.Interop.WindowInteropHelper(this).Handle)
+                if (h == new System.Windows.Interop.WindowInteropHelper(this).Handle && shell != IntPtr.Zero && IsWindowVisible(shell))
                     return;
                 Hide();
                 dock = false;
                 shell = IntPtr.Zero;
             }
         }
+    }
+    internal static Point ClampToWorkArea(Rect area, Point anchor, double width, double height)
+    {
+        return new Point(Math.Clamp(anchor.X - width, area.Left, Math.Max(area.Left, area.Right - width)),
+            Math.Clamp(anchor.Y - height - 12, area.Top, Math.Max(area.Top, area.Bottom - height)));
     }
     void Place()
     {
@@ -256,10 +274,12 @@ partial class FarinaBook : Window
             var src = PresentationSource.FromVisual(this);
             var m = src?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
             var p = m.Transform(new Point(r.left, r.bottom));
-            x = p.X - Width;
-            y = p.Y - Height - 12;
-            if (x < wa.Left)
-                x = wa.Left;
+            var bounds = F.Screen.FromHandle(shell).WorkingArea;
+            var area = new MatrixTransform(m).TransformBounds(new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height));
+            var pos = ClampToWorkArea(area, p, Width, Height);
+            Left = pos.X;
+            Top = pos.Y;
+            return;
         }
         Left = x;
         Top = Math.Max(wa.Top, y);
@@ -367,7 +387,7 @@ partial class FarinaBook : Window
         var rail = (B)track.Parent;
         rail.ClipToBounds = true;
         rail.Cursor = Cursors.Hand;
-        rail.Focusable = true;
+        rail.Focusable = !dock;
         System.Windows.Automation.AutomationProperties.SetName(rail, title);
         Box(track, 12, 13, width - 24, 4, 2, C(dark ? "939393" : "898989"));
         var fill = Box(track, 12, 13, width - 24, 4, 2, C(accent));
@@ -395,10 +415,15 @@ partial class FarinaBook : Window
             if (continuous)
                 Run(() => set(n));
         };
-        rail.MouseLeftButtonDown += (s, e) => { e.Handled = true; rail.Focus(); dragging = rail.CaptureMouse(); if (dragging) move(e.GetPosition(rail).X); };
+        rail.MouseLeftButtonDown += (s, e) => { e.Handled = true; if (!dock) rail.Focus(); dragging = rail.CaptureMouse(); if (dragging) move(e.GetPosition(rail).X); };
         rail.MouseMove += (s, e) => { if (rail.IsMouseCaptured) move(e.GetPosition(rail).X); };
-        rail.LostMouseCapture += (s, e) => dragging = false;
-        rail.MouseLeftButtonUp += (s, e) => { if (!rail.IsMouseCaptured) return; e.Handled = true; move(e.GetPosition(rail).X); rail.ReleaseMouseCapture(); dragging = false; if (!continuous) Run(() => set(last)); else if (!writing) Draw(); };
+        rail.LostMouseCapture += (s, e) =>
+        {
+            if (!dragging) return;
+            dragging = false;
+            if (!writing) Draw();
+        };
+        rail.MouseLeftButtonUp += (s, e) => { if (!rail.IsMouseCaptured) return; e.Handled = true; move(e.GetPosition(rail).X); dragging = false; rail.ReleaseMouseCapture(); if (!continuous) Run(() => set(last)); else if (!writing) Draw(); };
         rail.KeyDown += (s, e) => { if (e.Key != Key.Left && e.Key != Key.Right) return; e.Handled = true; int n = Math.Clamp(last + (e.Key == Key.Right ? 1 : -1), lo, hi); paint(n); Run(() => set(n)); };
     }
     void Row(string title, string value, Action action = null)
@@ -500,7 +525,7 @@ partial class FarinaBook : Window
                 Row(T("Lingua", "Language"), en ? "English" : "Italiano");
                 foreach (int p in new[] { 3, 4, 5 })
                     Row(labels[p], "›", () => Navigate(p));
-                Row(T("Versione", "Version"), "FarinaBook 0.8.0  ·  " + T("Anteprima", "Preview"));
+                Row(T("Versione", "Version"), "FarinaBook 0.8.1  ·  " + T("Anteprima", "Preview"));
                 Row(T("Modello", "Model"), model);
                 Row(T("Esci da FarinaBook", "Quit FarinaBook"), T("Ferma barra e gesti", "Stops bar and gestures"), () => Close());
                 break;
@@ -550,10 +575,13 @@ partial class FarinaBook : Window
         if ((WindowState == WindowState.Minimized && !testing) || busy || dragging || writing || popup > 0)
             return;
         busy = true;
+        int revision = lightRevision;
         Task.Run(async () =>
         {
             try
             {
+                status = HaloEngine.Status;
+                live = status.StartsWith("Live ", StringComparison.Ordinal);
                 if (first)
                 {
                     model = Query(@"root\cimv2", "Win32_ComputerSystem", "Model");
@@ -574,14 +602,18 @@ partial class FarinaBook : Window
                 }
                 catch { }
                 await Radios();
-                try
-                {
-                    keyboard = WindowsTouchBar.Interop.KeyboardBacklightAPI.GetCurrentBrightness();
-                }
+                int keyValue = -1, screenValue = -1;
+                try { keyValue = WindowsTouchBar.Interop.KeyboardBacklightAPI.GetCurrentBrightness(); }
                 catch { }
-                var v = Query(@"root\WMI", "WmiMonitorBrightness", "CurrentBrightness");
-                level = v == "" ? "—" : v + "%";
-                brightness = int.TryParse(v, out var b) ? b : -1;
+                try { screenValue = DisplayLight.Apply(null); }
+                catch { }
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (revision != lightRevision || writing || dragging) return;
+                    keyboard = keyValue;
+                    brightness = screenValue;
+                    level = brightness < 0 ? "—" : brightness + "%";
+                });
                 fn = Running("HaloDeckFn");
                 speed = Convert.ToInt32(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad", "CursorSpeed", 10));
                 plan = Plan();
@@ -589,11 +621,10 @@ partial class FarinaBook : Window
                 foreach (var n in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
                 if (n.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 && n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
                     wifi = true;
-                status = HaloEngine.Status;
-                live = status.StartsWith("Live ");
+
             }
             catch { }
-            _ = Dispatcher.BeginInvoke(new Action(() => { busy = false; if (!dragging && !writing && popup == 0 && Mouse.LeftButton != MouseButtonState.Pressed) Draw(); if (testing) { for (int i = 1; i <= 8; i++) { Navigate(i); UpdateLayout(); } Navigate(previewPage); UpdateLayout(); var img = new RenderTargetBitmap((int)root.Width, (int)root.Height, 96, 96, PixelFormats.Pbgra32); img.Render(root); var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(img)); using (var f = File.Create(IO.Combine(AppDomain.CurrentDomain.BaseDirectory, "preview.png"))) png.Save(f); Close(); } }));
+            _ = Dispatcher.BeginInvoke(new Action(() => { busy = false; if (!dragging && !writing && popup == 0 && Mouse.LeftButton != MouseButtonState.Pressed && Mouse.Captured == null) Draw(); if (testing) { for (int i = 1; i <= 9; i++) { Navigate(i); UpdateLayout(); } Navigate(previewPage); UpdateLayout(); var img = new RenderTargetBitmap((int)root.Width, (int)root.Height, 96, 96, PixelFormats.Pbgra32); img.Render(root); var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(img)); using (var f = File.Create(IO.Combine(AppDomain.CurrentDomain.BaseDirectory, "preview.png"))) png.Save(f); Close(); } }));
         });
     }
     Swipe swipe;
@@ -679,6 +710,11 @@ partial class FarinaBook : Window
     static void Main(string[] args)
     {
 
+        if (args.Contains("--self-test"))
+        {
+            Environment.ExitCode = Regression();
+            return;
+        }
         if (args.Contains("--test-swipe"))
         {
             Environment.ExitCode = Swipe.Tests() ? 0 : 1;
@@ -691,6 +727,7 @@ partial class FarinaBook : Window
         en = args.Contains("--en") || (!args.Contains("--it") && !UiLanguage.Italian);
         if (testing)
         {
+            if (previewPage < 0 || previewPage > 9) { Environment.ExitCode = 2; return; }
             new Application().Run(new FarinaBook());
             return;
         }
@@ -704,7 +741,10 @@ partial class FarinaBook : Window
         if (!HaloEngine.Physical && HaloEngine.Prepared)
         {
             signal.Dispose();
-            Process.Start(HaloEngine.HardwareExe, args.Contains("--tray") ? "--tray" : "");
+            var child = new ProcessStartInfo(HaloEngine.HardwareExe);
+            if (args.Contains("--tray")) child.ArgumentList.Add("--tray");
+            if (args.Contains("--browser-preview")) child.ArgumentList.Add("--browser-preview");
+            Process.Start(child);
             return;
         }
         var app = new Application();
@@ -717,7 +757,7 @@ partial class FarinaBook : Window
         win.Opacity = 1;
         if (!args.Contains("--tray"))
             win.Reveal();
-        HaloEngine.Start();
+        HaloEngine.Start(args.Contains("--browser-preview"));
         try
         {
             app.Run();

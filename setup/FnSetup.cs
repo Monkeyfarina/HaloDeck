@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Diagnostics;
 using System.Reflection;
@@ -29,7 +29,9 @@ class FnSetup
                 var bytes = Payload();
                 return bytes.Length > 1024 && bytes[0] == 'M' && bytes[1] == 'Z' ? 0 : 1;
             }
-            bool remove = args.Length > 0 && args[0] == "--remove";
+            if ((args.Length != 1 && args.Length != 2) ||
+                (args[0] != "--enable" && args[0] != "--remove")) return 2;
+            bool remove = args[0] == "--remove";
             string sid = WindowsIdentity.GetCurrent().User.Value;
             if (args.Length < 2)
             {
@@ -57,7 +59,9 @@ class FnSetup
             if (task != null)
             {
                 dynamic actions = task.Definition.Actions;
-                if (actions.Count != 1 || !String.Equals((string)actions[1].Path, exe, StringComparison.OrdinalIgnoreCase))
+                if (actions.Count != 1 || (int)actions[1].Type != 0 ||
+                    !String.Equals((string)actions[1].Path, exe, StringComparison.OrdinalIgnoreCase) ||
+                    !String.IsNullOrEmpty((string)actions[1].Arguments))
                     throw new Exception(T("Another task uses this name.", "Un’altra attività usa questo nome."));
                 string user = task.Definition.Principal.UserId;
                 if (user != sid && ((SecurityIdentifier)new NTAccount(user).Translate(typeof(SecurityIdentifier))).Value != sid)
@@ -68,13 +72,30 @@ class FnSetup
                 if (task == null && File.Exists(exe)) throw new Exception(T("Unmanaged installation.", "Installazione non gestita."));
                 if (task != null)
                 {
+                    bool enabled = task.Enabled;
+                    string saved = exe + ".removing";
+                    bool moved = false;
                     task.Enabled = false;
-                    try { using (var stop = EventWaitHandle.OpenExisting(@"Local\HaloDeckAppleFnExitV1")) stop.Set(); }
-                    catch (WaitHandleCannotBeOpenedException) {}
-                    for (int i=0; i<40 && task.GetInstances(0).Count>0; i++) Thread.Sleep(100);
-                    if (task.GetInstances(0).Count>0) { task.Enabled=true; throw new Exception(T("Fn is still running. Retry after restarting.", "Fn è ancora in esecuzione. Riprova dopo il riavvio.")); }
-                    File.Delete(exe);
-                    folder.DeleteTask(Name, 0);
+                    try
+                    {
+                        try { using (var stop = EventWaitHandle.OpenExisting(@"Local\HaloDeckAppleFnExitV1")) stop.Set(); }
+                        catch (WaitHandleCannotBeOpenedException) {}
+                        for (int i=0; i<40 && task.GetInstances(0).Count>0; i++) Thread.Sleep(100);
+                        if (task.GetInstances(0).Count>0) throw new Exception(T("Fn is still running. Retry after restarting.", "Fn è ancora in esecuzione. Riprova dopo il riavvio."));
+                        if (File.Exists(exe))
+                        {
+                            File.Move(exe, saved);
+                            moved = true;
+                        }
+                        folder.DeleteTask(Name, 0);
+                    }
+                    catch
+                    {
+                        if (moved) File.Move(saved, exe);
+                        task.Enabled = enabled;
+                        throw;
+                    }
+                    if (moved) File.Delete(saved);
                     if (Directory.Exists(root) && Directory.GetFileSystemEntries(root).Length == 0) Directory.Delete(root);
                 }
             }

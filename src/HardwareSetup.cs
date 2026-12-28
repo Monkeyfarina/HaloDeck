@@ -15,6 +15,19 @@ static class HardwareSetup
     static readonly bool Italian = UiLanguage.Italian;
     static string T(string it, string en) => Italian ? it : en;
 
+    internal const string Version = "0.8.1";
+    internal static bool Installed(string directory)
+    {
+        try
+        {
+            string marker = Path.Combine(directory, "ready.txt");
+            if (!File.Exists(marker) || File.ReadAllText(marker).Trim() != Version) return false;
+            return new[] { "FarinaBook.exe", "FarinaBook.dll", "HaloDeck.dll", "HidSharp.dll", "FarinaBook.deps.json", "FarinaBook.runtimeconfig.json" }
+                .All(file => File.Exists(Path.Combine(directory, file)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     static bool Prepared()
     {
         using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB\VID_05AC&PID_8302");
@@ -41,8 +54,7 @@ static class HardwareSetup
                 Process.Start(new ProcessStartInfo(Guide) { UseShellExecute = true });
             return 2;
         }
-        string exe = Path.Combine(Target, "FarinaBook.exe");
-        if (!check && File.Exists(exe) && File.Exists(Path.Combine(Target, "ready.txt")))
+        if (!check && Installed(Target))
         {
             return 0;
         }
@@ -152,10 +164,12 @@ static class HardwareSetup
             await Execute(Path.Combine(build, "HaloDeck.exe"), dir, "--test");
             if (!File.ReadAllText(Path.Combine(build, "status.txt")).Contains("Offline OK"))
                 throw new InvalidDataException();
-            await Execute(Path.Combine(build, "FarinaBook.exe"),dir,"--test-swipe");
+            await Execute(Path.Combine(build, "FarinaBook.exe"), dir, "--self-test");
             if (check)
                 return;
             Directory.CreateDirectory(Target);
+            string marker = Path.Combine(Target, "ready.txt");
+            File.Delete(marker);
             foreach (var file in Directory.GetFiles(build, "*", SearchOption.AllDirectories))
             {
                 var rel = Path.GetRelativePath(build, file);
@@ -165,8 +179,9 @@ static class HardwareSetup
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 File.Copy(file, dest, true);
             }
-            File.WriteAllText(Path.Combine(Target, "ready.txt"), "0.8.0");
+            File.WriteAllText(marker + ".tmp", Version);
+            File.Move(marker + ".tmp", marker, true);
         }
-        finally { try { temp.Delete(true); } catch (IOException) { } }
+        finally { try { temp.Delete(true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.WriteLine(e.Message); } }
     }
 }

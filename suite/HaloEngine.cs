@@ -7,7 +7,7 @@ internal static class HaloEngine
 {
     internal static string Root => AppContext.BaseDirectory;
     internal static string HardwareExe => Path.Combine(Root, "Hardware", "FarinaBook.exe");
-    internal static bool Prepared => File.Exists(HardwareExe) && File.Exists(Path.Combine(Root, "Hardware", "ready.txt"));
+    internal static bool Prepared => HardwareSetup.Installed(Path.Combine(Root, "Hardware"));
 #if HARDWARE
     internal static bool Physical => true;
 #else
@@ -15,28 +15,15 @@ internal static class HaloEngine
 #endif
     static readonly CancellationTokenSource stop = new();
     static Thread worker;
-    internal static string Status
+    static readonly PanelLink link = new();
+    internal static string Status => link.Status;
+    internal static void Edit() => link.Edit();
+    internal static void Reconnect() => link.Reconnect();
+    internal static void Start(bool preview)
     {
-        get
-        {
-            if (!Physical)
-                return "";
-            try
-            {
-                if (DateTime.UtcNow - File.GetLastWriteTimeUtc("status.txt") > TimeSpan.FromSeconds(15))
-                    return "";
-                var line = File.ReadAllText("status.txt");
-                var index = line.IndexOf("Live ", StringComparison.Ordinal);
-                return index < 0 ? "" : line.Substring(index);
-            }
-            catch (IOException) { return ""; }
-        }
-    }
-    internal static void Edit() => File.WriteAllText("open-favorites.flag", "");
-    internal static void Reconnect() => File.WriteAllText("reconnect.flag", "");
-    internal static void Start()
-    {
-        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
+        var data = File.Exists(Path.Combine(Root, "portable.flag"))
+            ? Path.Combine(Root, "Data")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
         Directory.CreateDirectory(data);
         Directory.SetCurrentDirectory(data);
         if (!Physical)
@@ -51,13 +38,13 @@ internal static class HaloEngine
                     using var attempt = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                     try
                     {
-                        if (HaloDeck.Run(Array.Empty<string>(), attempt.Token) == 0)
+                        if (HaloDeck.Run(preview ? ["--browser-preview"] : [], attempt.Token, link) == 0)
                             return;
                     }
-                    finally { attempt.Cancel(); }
+                    finally { link.Offline(); attempt.Cancel(); }
                 }
                 catch (Exception e) { Debug.WriteLine(e); }
-                if (stop.Token.WaitHandle.WaitOne(failures++ < 12 ? 5000 : 30000))
+                if (!link.WaitForRetry(stop.Token, failures++ < 12 ? 5000 : 30000))
                     return;
             }
         })

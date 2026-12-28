@@ -34,7 +34,9 @@ public static class PadPrefs
 partial class FarinaBook
 {
     int volume = -1, micro = -1, keyboard = -1, brightness = -1;
-    bool mute, micMute, writing, dragging;
+    bool mute, micMute, dragging;
+    bool writing => adjustments.Running;
+    readonly Adjustments adjustments = new();
     string speaker = "", micName = "";
     uint[] pad;
     Radio wlan, bluetooth;
@@ -80,50 +82,52 @@ partial class FarinaBook
         bool on = ((pad[4] & mask) != 0) ^ inverted;
         Toggle(label, on, () => ChangePad(a => a[4] ^= mask));
     }
-    static int SetLight(int n)
+    // The WPF dispatcher owns the queue. Coalesce each slider independently.
+    internal sealed class Adjustments
     {
-        using var query = new ManagementObjectSearcher(@"root\WMI", "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");
-        using var rows = query.Get();
-        foreach (ManagementObject obj in rows)
-        using (obj)
+        int? display, keyboard;
+        public bool Running { get; private set; }
+
+        public async Task Set(bool keys, int value, Func<bool, int, Task> apply, Action<Exception> error)
         {
-            if (Convert.ToUInt32(obj.InvokeMethod("WmiSetBrightness", new object[] { 0u, (byte)n })) == 0)
-                return n;
-        }
-        throw new Exception(T("Luminosità non disponibile", "Brightness unavailable"));
-    }
-    int? pending;
-    async void SetBrightness(int n)
-    {
-        pending = n;
-        if (writing)
-            return;
-        writing = true;
-        try
-        {
-            while (pending.HasValue)
+            if (keys) keyboard = value;
+            else display = value;
+            if (Running) return;
+            Running = true;
+            try
             {
-                int v = pending.Value;
-                pending = null;
-                brightness = await Task.Run(() => SetLight(v));
+                while (keyboard.HasValue || display.HasValue)
+                {
+                    bool isKeyboard = keyboard.HasValue;
+                    int target = (keyboard ?? display).Value;
+                    if (isKeyboard) keyboard = null;
+                    else display = null;
+                    try { await apply(isKeyboard, target); }
+                    catch (Exception ex) { error(ex); }
+                }
+            }
+            finally { Running = false; }
+        }
+    }
+
+    void SetBrightness(int n) => ChangeLight(false, n);
+    void SetKeyboard(int n) => ChangeLight(true, n);
+    int lightRevision;
+    async void ChangeLight(bool keys, int value)
+    {
+        lightRevision++;
+        await adjustments.Set(keys, value, async (isKeyboard, target) =>
+        {
+            if (isKeyboard)
+                keyboard = await Task.Run(() => KB.Adjust(target - KB.GetCurrentBrightness()));
+            else
+            {
+                brightness = await Task.Run(() => DisplayLight.Apply(target));
                 level = brightness + "%";
                 await Task.Delay(45);
             }
-        }
-        catch (Exception ex) { pending = null; MessageBox.Show(ex.Message, Brand); }
-        finally { writing = false; if (!dragging) Draw(); }
-    }
-    async void SetKeyboard(int n)
-    {
-        if (writing)
-            return;
-        writing = true;
-        try
-        {
-            keyboard = await Task.Run(() => KB.Adjust(n - KB.GetCurrentBrightness()));
-        }
-        catch (Exception e) { MessageBox.Show(e.Message, Brand); }
-        finally { writing = false; Draw(); }
+        }, ex => MessageBox.Show(ex.Message, Brand));
+        if (!writing && !dragging) Draw();
     }
     async Task Radios()
     {
@@ -208,6 +212,7 @@ partial class FarinaBook
             });
         }
         catch { }
+        if (mixPage > 0 && used == 0) { mixPage = 0; Mix(); return; }
         if (seen > 4 || mixPage > 0)
             Row(T("Pagina ", "Page ") + (mixPage + 1), T("Pagina successiva", "Next page"), () => { mixPage = (mixPage + 1) % Math.Max(1, (seen + 3) / 4); Draw(); });
         if (used == 0)
