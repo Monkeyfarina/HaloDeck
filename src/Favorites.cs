@@ -205,6 +205,26 @@ sealed class Favorites
             loaded = true;
         }
     }
+    internal bool Reorder(Tile[] original,int from,int to)
+    {
+        if(from==to || (uint)from>=original.Length || (uint)to>=original.Length ||
+           Interlocked.CompareExchange(ref opened,1,0)!=0)return false;
+        try{
+            lock(loadGate){
+                if(original!=Tiles || damaged || !ReadEntries(file).SequenceEqual(original.Select(t=>t.App)))return false;
+                var list=original.ToList();
+                list.RemoveAt(from);
+                list.Insert(to,original[from]);
+                var result=list.ToArray();
+                Save(result.Select(t=>t.App).ToArray());
+                Tiles=result;
+                Note="";
+                return true;
+            }
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException){
+            Note=UiLanguage.T("Ordine non salvato","Order not saved");return false;
+        }finally{Interlocked.Exchange(ref opened,0);}
+    }
     public void Tap(int slot)
     {
         var tiles = Tiles;

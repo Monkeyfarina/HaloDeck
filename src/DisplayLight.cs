@@ -69,13 +69,6 @@ sealed class DisplayLight
         if (Convert.ToUInt32(rc) != 0) throw new IOException("Unable to set display brightness");
         return value;
     }
-    public static int HomeSlot(int x, int w)
-    {
-        int baseSlot = x * 12 / w;
-        if (baseSlot < 8) return baseSlot;
-        int cell = (int)((long)x * 15 / w) - 10;
-        return cell == 0 ? 12 : cell + 7;
-    }
     public static void DrawSun(Graphics g, Pen p)
     {
         g.DrawEllipse(p,-8,-8,16,16);

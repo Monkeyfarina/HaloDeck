@@ -55,14 +55,9 @@ internal sealed class BarLayout
         if(Origin==0) return;
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        var box=new Rectangle(6,4,Origin-12,52);
-        using var path=new GraphicsPath();
-        path.AddRoundedRectangle(box,new Size(46,46));
-        using var bg=new LinearGradientBrush(box,Held?Color.FromArgb(78,116,158):Color.FromArgb(52,59,68),Color.FromArgb(24,29,37),90f);
-        using var edge=new Pen(Color.FromArgb(92,112,134));
-        g.FillPath(bg,path);
-        g.DrawPath(edge,path);
-        using var font=new Font("Segoe UI Semibold",24,GraphicsUnit.Pixel);
+        var box=new Rectangle(4,1,Origin-8,58);
+        DeckFrame.Draw(g,box.X,box.Width,Held?DeckFrame.Active:DeckFrame.Slate);
+        using var font=new Font("Segoe UI Semibold",27,GraphicsUnit.Pixel);
         using var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
         g.DrawString("esc",font,Brushes.White,box,fmt);
     }

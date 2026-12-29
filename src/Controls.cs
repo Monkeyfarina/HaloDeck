@@ -53,10 +53,18 @@ sealed class Sound : IDisposable
 record Track(Session? Source, string Id, bool Playing, bool Seek, double Start, double End, double Position, double Rate, long Stamp)
 {
     public bool Auto { get; init; } = true;
+    public bool Music { get; init; }
+    public string Service { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Artist { get; init; } = "";
+    public Controls Allowed { get; init; }
+    public bool Shuffle { get; init; }
+    public Windows.Media.MediaPlaybackAutoRepeatMode Repeat { get; init; }
+    public bool Same(Track? other) => other!=null && ReferenceEquals(Source,other.Source) && Id==other.Id;
     public double Now => Math.Clamp(Position + (Playing ? (Environment.TickCount64 - Stamp) * Rate / 1000 : 0), Start, End);
     public static Track Empty = new(null, "", false, false, 0, 0, 0, 0, 0);
 }
-sealed class Player
+sealed partial class Player
 {
     public volatile Track Current = Track.Empty;
     public readonly object Gate = new();
@@ -68,13 +76,18 @@ sealed class Player
     {
         Manager? manager = null;
         string last = "";
-        int counter = 0;
+        long readAt=0;
+        Session? previous=null;
+        string title="",artist="";
+        bool isMusic=false;
         while (!stop.IsCancellationRequested)
         {
+            Earbuds.Refresh(this);
             try
             {
                 manager ??= await Manager.RequestAsync();
                 Available = true;
+                var sessions=manager.GetSessions().ToArray();
                 var s = manager.GetCurrentSession();
                 int Rank(Session? candidate)
                 {
@@ -83,31 +96,37 @@ sealed class Player
                         if (candidate == null)
                             return -1;
                         var info = candidate.GetPlaybackInfo();
-                        if (info.PlaybackStatus != Status.Playing)
-                            return 0;
-                        if (info.PlaybackType == Windows.Media.MediaPlaybackType.Video)
-                            return 4;
-                        string app = candidate.SourceAppUserModelId.ToLowerInvariant();
-                        if (new[] { "chrome", "msedge", "firefox", "brave", "opera", "vlc", "youtube" }.Any(app.Contains))
-                            return 3;
-                        return info.PlaybackType == Windows.Media.MediaPlaybackType.Music ? 1 : 2;
+                        if (info.PlaybackStatus is Status.Stopped or Status.Closed) return -1;
+                        return MusicServices.Rank(candidate.SourceAppUserModelId,info.PlaybackType,info.PlaybackStatus==Status.Playing);
                     }
                     catch { return -1; }
                 }
-                int best = Rank(s);
-                foreach (var candidate in manager.GetSessions())
+                var usable=new List<Session>(sessions.Length);
+                int best = -1;
+                var preferred=s;
+                foreach (var candidate in sessions)
                 {
                     int score = Rank(candidate);
-                    if (score > best)
+                    if(score<0)continue;
+                    usable.Add(candidate);
+                    if (score > best || (score==best && candidate==preferred))
                     {
                         s = candidate;
                         best = score;
                     }
                 }
-                if (s == null)
+                Sessions=usable.ToArray();
+                var pin=Pinned;
+                if(pin!=null){
+                    if(usable.Contains(pin))s=pin;
+                    else Pinned=null;
+                }
+                if (s == null || best<0)
                 {
                     Current = Track.Empty;
                     last = "";
+                    previous=null;
+                    ClearArt();
                 }
                 else
                 {
@@ -117,7 +136,7 @@ sealed class Player
                     {
                         Current = Track.Empty;
                         last = "";
-                        await Task.Delay(450);
+                        await Task.Delay(600,stop);
                         continue;
                     }
                     bool live = p.PlaybackStatus == Status.Playing;
@@ -126,25 +145,35 @@ sealed class Player
                     double elapsed = (DateTimeOffset.UtcNow - t.LastUpdatedTime).TotalSeconds;
                     double pos = t.Position.TotalSeconds + (live && elapsed >= 0 && elapsed < 86400 ? elapsed * speed : 0);
                     string source = s.SourceAppUserModelId;
-                    if (counter++ % 3 == 0 || last == "" || !last.StartsWith(source + "|"))
+                    bool changed=previous!=s || Current.Playing!=live || Current.End!=end;
+                    if (changed || Environment.TickCount64>=readAt || last=="")
                     {
+                        readAt=Environment.TickCount64+(live?1250:3200);
+                        if(previous!=s){
+                            previous=s;last="";title=artist="";
+                            isMusic=MusicServices.IsMusic(source,p.PlaybackType,null);
+                            ClearArt();
+                        }
                         try
                         {
-                            var m = await s.TryGetMediaPropertiesAsync();
-                            string id = source + "|" + m.Title + "|" + m.Artist;
-                            if (last != id)
+                            var m = await s.TryGetMediaPropertiesAsync().AsTask(stop).WaitAsync(TimeSpan.FromSeconds(2),stop);
+                            title=MusicServices.Clean(m.Title);
+                            artist=MusicServices.Clean(m.Artist);
+                            isMusic=MusicServices.IsMusic(source,p.PlaybackType,m.PlaybackType);
+                            string id = source + "|" + title + "|" + artist;
+                            if (last != id || (changed && Art==null))
                             {
                                 last = id;
                                 lock (Gate)
                                 {
-                                    Title = m.Title;
+                                    Title = title;
                                     Art?.Dispose();
                                     Art = null;
                                 }
                                 if (m.Thumbnail != null)
                                     try
                                     {
-                                        using var stream = await m.Thumbnail.OpenReadAsync();
+                                        using var stream = await m.Thumbnail.OpenReadAsync().AsTask(stop).WaitAsync(TimeSpan.FromSeconds(2),stop);
                                         if (stream.Size > 0 && stream.Size < 10000000)
                                         {
                                             using var input = stream.AsStreamForRead();
@@ -157,23 +186,34 @@ sealed class Player
                                     catch { }
                             }
                         }
-                        catch { last = source + "|"; }
+                        catch { if(last=="")last = source + "|"; }
                     }
+                    var c=p.Controls;
+                    var allowed=Controls.None;
+                    if(c.IsPreviousEnabled)allowed|=Controls.Prev;
+                    if(c.IsNextEnabled)allowed|=Controls.Next;
+                    if(c.IsPlayPauseToggleEnabled || (live?c.IsPauseEnabled:c.IsPlayEnabled))allowed|=Controls.Toggle;
+                    if(c.IsShuffleEnabled && p.IsShuffleActive.HasValue)allowed|=Controls.Shuffle;
+                    if(c.IsRepeatEnabled && p.AutoRepeatMode.HasValue)allowed|=Controls.Repeat;
                     Current = new(s, last, live, p.Controls.IsPlaybackPositionEnabled && end > start, start, end, Math.Clamp(pos, start, end), speed, Environment.TickCount64)
                     {
-                        Auto = best != 1
+                        Auto = isMusic ? MusicServices.Automatic : best != 1,
+                        Music=isMusic, Service=MusicServices.Label(source), Name=title, Artist=artist, Allowed=allowed,
+                        Shuffle=p.IsShuffleActive??false,Repeat=p.AutoRepeatMode??Windows.Media.MediaPlaybackAutoRepeatMode.None
                     };
                 }
+                ReviewTimer();
             }
-            catch { Current = Track.Empty; manager = null; last = ""; }
-            await Task.Delay(450);
+            catch { Current = Track.Empty; manager = null; last = "";previous=null;Available=false;Sessions=[];ClearArt(); }
+            try{await Task.Delay(Current.Playing?460:750,stop);}catch(OperationCanceledException){break;}
         }
+        ClearArt();
     }
     public async Task SeekTo(Track track, double seconds)
     {
         try
         {
-            if (Current.Id != track.Id || !track.Seek || track.Source == null)
+            if (!Current.Same(track) || !track.Seek || track.Source == null)
                 return;
             var t = track.Source.GetTimelineProperties();
             double lo = Math.Max(track.Start, t.MinSeekTime.TotalSeconds), hi = t.MaxSeekTime.TotalSeconds > lo ? Math.Min(track.End, t.MaxSeekTime.TotalSeconds) : track.End;

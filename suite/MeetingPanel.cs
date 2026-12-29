@@ -77,7 +77,7 @@ partial class FarinaBook
         if (!call.Has(CallKey.Leave)) return;
         var end=Box(root,14,ry,328,44,6,C(dark?"57252D":"FCE7EA"));
         var progress=Box(end,0,39,0,4,2,C("D83B48"));
-        var label=Text(end,T("Tieni premuto per uscire   ·   1,2 s","Hold to leave   ·   1.2 s"),0,11,14,dark?"FFB4B9":"A21B32",true,328);
+        var label=Text(end,T("Esci","Leave"),0,11,14,dark?"FFB4B9":"A21B32",true,328);
         label.TextAlignment=TextAlignment.Center;
         var border=(Border)end.Parent;
         border.Cursor=Cursors.Hand;
@@ -88,7 +88,6 @@ partial class FarinaBook
             var current=Meeting.Current;
             if(held>8000 || !border.IsVisible || current?.Id!=call.Id || !current.Has(CallKey.Leave)) { border.ReleaseMouseCapture(); timer.Stop(); return; }
             ((Border)progress.Parent).Width=328*Math.Clamp(held/(double)Meeting.Hold,0,1);
-            if(held>=Meeting.Hold) label.Text=T("Rilascia per uscire","Release to leave");
         };
         border.MouseLeftButtonDown+=(_,e)=>{
             e.Handled=true;
@@ -102,7 +101,6 @@ partial class FarinaBook
         border.LostMouseCapture+=(_,_)=>{
             timer.Stop();
             ((Border)progress.Parent).Width=0;
-            label.Text=T("Tieni premuto per uscire   ·   1,2 s","Hold to leave   ·   1.2 s");
         };
         border.MouseLeftButtonUp+=(_,e)=>{
             if(!border.IsMouseCaptured) return;

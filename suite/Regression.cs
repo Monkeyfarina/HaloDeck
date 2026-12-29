@@ -150,6 +150,9 @@ partial class FarinaBook
         Hit(DeskTools.Hub,down,5,0);
         Hit(DeskTools.Hub,move,7,50);
         require(Hit(DeskTools.Hub,up,5,90)==DeskTools.Hub,"cancel across buttons");
+        Hit(DeskTools.Focus,down,1,0);
+        Hit(DeskTools.Focus,move,2,50);
+        require(Hit(DeskTools.Focus,up,3,95)==DeskTools.Hub,"swipe back to tools");
         Hit(DeskTools.Focus,down,1,1);
         Hit(DeskTools.Focus,up,1,100);
         require(tools.Badge(10100)=="24:50","focus time");
@@ -171,6 +174,203 @@ partial class FarinaBook
         require(DeskTools.PageAt(.5f,1)==1 && DeskTools.PageAt(0,100)==1 && DeskTools.PageAt(1,100)==100,"reader page mapping");
     }
 
+    static void CheckMusic(Action<bool,string> require)
+    {
+        HomeBar.Check();
+        using(var frame=new System.Drawing.Bitmap(2008,60))
+        using(var draw=System.Drawing.Graphics.FromImage(frame)){
+            draw.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            foreach(var playing in new[]{false,true}){
+                draw.Clear(System.Drawing.Color.Black);
+                HomeBar.Draw(draw,2008,System.Drawing.Color.LightBlue,new AppStrip(2008),[],"",-1,null,
+                    false,1,1,false,false,.6f,playing,false);
+                require(frame.GetPixel(38,0).B==0 && frame.GetPixel(38,59).B==0 &&
+                    Enumerable.Range(1,58).All(y=>frame.GetPixel(38,y).B>0),"58 painted rows and black edges");
+                bool Bright(int x,int y)=>frame.GetPixel(x,y).B>120;
+                var spanX=Enumerable.Range(955,99).Where(x=>Bright(x,30)).ToArray();
+                var spanY=Enumerable.Range(0,60).Where(y=>Bright(1004,y)).ToArray();
+                require(spanX.Length>0 && spanY.Length>0 &&
+                    Math.Abs((spanX[^1]-spanX[0])-(spanY[^1]-spanY[0]))<=1 &&
+                    Math.Abs(spanX[0]+spanX[^1]-2008)<=1 && Math.Abs(spanY[0]+spanY[^1]-60)<=1,
+                    "round centred transport");
+                require(Enumerable.Range(0,2008).All(x=>!Bright(x,0) && !Bright(x,59)),"no clipped Home glyphs");
+            }
+        }
+        foreach(int width in new[]{2008,2170}){
+            var layout=new BarLayout(width,60);
+            int w=layout.ContentWidth;
+            int[] map=[0,1,2,2,3,7,4,5,6,HomeBar.Music,12,8,9,10,11];
+            require(Enumerable.Range(0,w).All(x=>HomeBar.Hit(x,w)==map[x*15/w]),"all home pixels");
+            require(HomeBar.Hit(w/2,w)==5 && HomeBar.Hit(w*19/30,w)==HomeBar.Music,"centre and music");
+            var tiles=new AppStrip(w);
+            tiles.Reset(6);
+            var order=new FavoriteDrag(w);
+            order.Begin(0,w/10,0,6,tiles);
+            order.Tick(519);
+            require(!order.Active && !order.Move(w/4,519),"short swipe scrolls");
+            order.Tick(730);
+            require(!order.Active,"swipe cannot turn into a drag");
+            order.Begin(0,w/10,0,6,tiles);
+            order.Tick(520);
+            require(order.Move(w/4,620) && order.Source==0 && order.Target==2 &&
+                Enumerable.Range(0,6).Select(order.IndexAt).SequenceEqual(new[]{1,2,0,3,4,5}),"drag preview");
+            order.Move(w/3-14,655);order.Tick(1100);order.Tick(1500);
+            require(order.Offset==2 && order.Target==5,"auto scroll over last favorite");
+            order.Move(w/2,1550);
+            require(order.Source==order.Target,"leave strip to cancel");
+            order.Begin(6,w*11/24,0,6,tiles);
+            order.Tick(700);
+            require(order.Move(w/8,900) && order.Source==4 && order.Target==0 && order.IndexAt(1)==0,"reorder on full page");
+            var swipe=new PageSwipe(w);
+            swipe.Begin(0,w/2);
+            swipe.Move(w/2-160,true);
+            require(swipe.Destination(0,0)==1 && swipe.Destination(3,0)==3,"left swipe and stale page");
+            swipe.Move(w/2,false);
+            require(swipe.Moved && swipe.Destination(0,0)==0,"reversal cancels tap");
+            swipe.Begin(0,w/2);
+            swipe.Move(w/2+160,true);
+            require(swipe.Destination(0,0)==3,"right to function keys");
+            swipe.Begin(7,70);
+            swipe.Move(230,true);
+            require(swipe.Destination(7,0)==0,"menu back");
+            swipe.Begin(4,70);
+            swipe.Move(230,true);
+            require(swipe.Destination(4,18)==18,"volume back to player");
+        }
+        require(!HomeBar.OpenMusic(499,false) && HomeBar.OpenMusic(500,false) && !HomeBar.OpenMusic(501,true),"Play touch and hold");
+        foreach(var tab in Enum.GetValues<PodsPanel.Tab>()){
+            var edges=PodsPanel.Edges(tab);
+            require(PodsPanel.Hit(tab,-1)==-1 && PodsPanel.Hit(tab,2008)==-1 &&
+                Enumerable.Range(0,edges.Length-1).All(i=>PodsPanel.Hit(tab,edges[i])==i && PodsPanel.Hit(tab,edges[i+1]-1)==i),"pods edges");
+        }
+        var route=new OutputInfo("Cuffie (AirPods Pro)",true,false,40,false,2,48000){Endpoint="a"};
+        require(Earbuds.CanAdjust(route,route,false) && !Earbuds.CanAdjust(route,route,true) &&
+            !Earbuds.CanAdjust(route,route with{Endpoint="b"},false) &&
+            !Earbuds.CanAdjust(route,route with{Pods=false},false),"protect speaker and call");
+        const string packet="""{"event":"state","dev_name":"AirPods Pro","connected":true,"anc":2,"allow_off":false,"conversational_awareness":true,"adaptive_volume":false}""";
+        var live=PodsState.Parse(packet,route);
+        require(live is {Mode:2,Voice:true,Personal:false} && live.Command(2)==null && live.Command(1)==null &&
+            live.Command(9)==null && live.Command(3)=="""{"cmd":"set_anc","mode":3}""","noise commands");
+        require(PodsState.Parse(packet.Replace("\"anc\":2","\"anc\":2,\"link_stale\":null"),route)==null &&
+            PodsState.Parse(packet.Replace("\"anc\":2","\"anc\":2,\"mic_recording\":true"),route)==null,"reject unknown link or microphone active");
+        require(live!.Confirms(5,live with{Voice=false}) && !live.Confirms(5,live) &&
+            live.Confirms(6,live with{Personal=true}) && !live.Confirms(6,live with{Id="other",Personal=true}),"service acknowledgement");
+        require(live!.Command(5)=="""{"cmd":"set_feature","feature":40,"on":false}""" &&
+            live.Command(6)=="""{"cmd":"set_feature","feature":38,"on":true}""","conversation and personalized volume");
+        require(PodsState.Parse(packet,route with{Title="Cuffie (AirPods Pro 2)"})==null &&
+            PodsState.Parse(packet,route with{Pods=false})==null &&
+            PodsState.Parse(packet.Replace("\"anc\":2","\"anc\":2,\"link_stale\":true"),route)==null &&
+            PodsState.Parse(packet.Replace("\"anc\":2","\"anc\":0"),route)==null,"reject stale or unknown device");
+        require(!live.Confirms(3,live) && live.Confirms(3,live with{Mode=3}) &&
+            !live.Confirms(3,live with{Mode=3,Id="changed"}),"wait for headphone feedback");
+        using(var quiet=new Sound()){
+            var panel=new PodsPanel();
+            int Tap(int start,int end){
+                panel.Touch(start,TouchEventType.TouchDown,10,quiet);
+                return panel.Touch(end,TouchEventType.TouchUp,20,quiet);
+            }
+            panel.Touch(260,TouchEventType.TouchDown,10,quiet);
+            panel.Touch(335,TouchEventType.TouchMove,65,quiet);
+            require(panel.Touch(530,TouchEventType.TouchUp,145,quiet)==0,"swipe back without mute");
+            require(Tap(500,500)==19 && Tap(50,50)==19 && Tap(50,50)==0,"listen back home");
+            require(Tap(30,1940)==19 && Tap(1940,1940)==18,"no cross key");
+            require(Tap(1110,1110)==19 && Tap(50,50)==19 && Tap(50,50)==0,"battery back home");
+        }
+        var eq=new PresetRoute();
+        var buds=new OutputInfo("Cuffie (AirPods Pro)",true,false,50,false,2,48000){Endpoint="a"};
+        var mac=buds with {Pods=false,Title="Altoparlanti (Apple Audio Device)",Endpoint="b"};
+        require(HomeBar.UsePods(buds,false) && !HomeBar.UsePods(mac,false) &&
+            !HomeBar.UsePods(OutputInfo.Empty,false) && !HomeBar.UsePods(buds with{Volume=-1},false) &&
+            !HomeBar.UsePods(buds,true),"one active Home audio control");
+        require(PresetRoute.Choose(buds)==PresetRoute.Buds,"pick AirPods");
+        require(PresetRoute.Choose(mac)==PresetRoute.Mac,"pick Mac");
+        require(PresetRoute.Choose(mac with{Title="Speakers (Apple Audio Device)"})==PresetRoute.Mac,"English speakers");
+        require(PresetRoute.Choose(mac with{Title="USB speakers"})=="" && PresetRoute.Choose(OutputInfo.Empty)=="","ignore other endpoints");
+        require(!PresetRoute.Known("Flat") && !PresetRoute.Known("FarinaBook Mac 16 test"),"exact presets");
+        require(!eq.Ready(PresetRoute.Mac,0,false,true),"stabilize output");
+        require(!eq.Ready(PresetRoute.Mac,3000,true,true),"Webex foreground blocks EQ");
+        require(!eq.Ready(PresetRoute.Buds,4000,true,false),"new output during meeting");
+        require(!eq.Ready(PresetRoute.Buds,8000,false,false),"wait for Spotify");
+        require(!eq.Ready(PresetRoute.Buds,8100,false,true),"delay after focus");
+        require(eq.Ready(PresetRoute.Buds,10000,false,true),"apply after meeting");
+        eq.Complete(PresetRoute.Buds,true);
+        require(!eq.Ready(PresetRoute.Buds,11000,false,true),"no duplicate preset");
+        require(!eq.Ready(PresetRoute.Mac,12000,false,true) && eq.Ready(PresetRoute.Mac,15000,false,true),"remove buds");
+        eq.Complete(PresetRoute.Mac,false);
+        require(!eq.Ready(PresetRoute.Mac,18000,false,true) && eq.Failed,"no retry loop");
+        require(!eq.Ready("",19000,false,true) && !eq.Ready("",24000,false,true),"no fallback for HDMI");
+        require(!eq.Ready(PresetRoute.Mac,25000,false,true) && !eq.Ready(PresetRoute.Buds,26000,false,true) &&
+            !eq.Ready(PresetRoute.Buds,28000,false,true) && eq.Ready(PresetRoute.Buds,30000,false,true),"last output wins");
+        require(MusicServices.Label("SpotifyAB.SpotifyMusic_demo!Spotify")=="Spotify","Spotify store");
+        require(MusicServices.Label("AppleInc.AppleMusic_win!app")=="Apple Music","Apple Music");
+        require(MusicServices.Label("YouTube-Music.exe")=="YouTube Music","YouTube music");
+        require(MusicServices.IsMusic("Spotify.exe",null,null),"music fallback");
+        require(MusicServices.IsMusic("Spotify.exe",null,Windows.Media.MediaPlaybackType.Video),"Spotify always has a still cover");
+        require(!MusicServices.IsMusic("msedge.exe",null,Windows.Media.MediaPlaybackType.Video),"video remains video");
+        require(MusicServices.Rank("Spotify.exe",null,true)>MusicServices.Rank("msedge.exe",Windows.Media.MediaPlaybackType.Video,true),"playing Spotify beats video");
+        require(MusicServices.Rank("Spotify.exe",null,false)<MusicServices.Rank("brave.exe",null,true),"paused Spotify yields to playback");
+        require(MusicServices.Destination(0,MusicDeck.Sample,false,false,false,false)==18,"automatic music");
+        require(MusicServices.Destination(18,MusicDeck.Sample,true,false,false,false)==10,"Webex wins");
+        require(MusicServices.Destination(18,MusicDeck.Sample,false,true,false,false)==0,"minimized meeting");
+        require(MusicServices.Destination(0,MusicDeck.Sample,false,false,true,false)==0,"respect home");
+        require(MusicServices.Destination(0,MusicDeck.Sample with {Playing=false},false,false,false,false)==0,"no takeover on pause");
+        require(!MusicServices.IsMusic("brave.exe",null,null),"unknown browser retains video page");
+        require(MusicServices.IsMusic("chrome.exe",null,Windows.Media.MediaPlaybackType.Music),"browser audio");
+        require(MusicServices.Time(3662)=="1:01:02","music time");
+        require(MusicServices.Clean("a\r\nb")=="a  b","single line");
+        var sample=MusicDeck.Sample;
+        var player=new Player{Current=sample};
+        var deck=new MusicDeck();
+        using var audio=new Sound();
+        int Hit(int x,TouchEventType type,long time=15)=>deck.Touch(MusicDeck.Now,x,type,time,player,player.Current,audio);
+        require(!player.CanSend(sample,Controls.Next),"no command without session");
+        require(Hit(50,TouchEventType.TouchUp)==18,"orphan up");
+        Hit(120,TouchEventType.TouchDown);
+        Hit(180,TouchEventType.TouchMove,80);
+        require(Hit(380,TouchEventType.TouchUp,135)==0,"player swipe back");
+        Hit(120,TouchEventType.TouchDown);
+        require(Hit(40,TouchEventType.TouchUp)==18,"reject crossing key");
+        var previousOutput=Earbuds.Route;
+        Earbuds.Route=new OutputInfo("Speakers",false,false,50,false,2,48000){Endpoint="test-speaker"};
+        require(Enumerable.Range(1764,244).All(x=>MusicDeck.Hit(x,18)==8),"one output key across both former cells");
+        Hit(1800,TouchEventType.TouchDown);
+        require(Hit(1800,TouchEventType.TouchUp)==4,"music speaker opens volume");
+        Hit(1980,TouchEventType.TouchDown);
+        Earbuds.Route=new OutputInfo("AirPods",true,false,50,false,2,48000){Endpoint="test-pods"};
+        require(Hit(1980,TouchEventType.TouchUp)==18,"ignore output change during tap");
+        Hit(1980,TouchEventType.TouchDown);
+        require(Hit(1980,TouchEventType.TouchUp)==19,"headphone route from percentage");
+        Earbuds.Route=previousOutput;
+        Hit(1800,TouchEventType.TouchDown);
+        player.Current=sample with {Id="new"};
+        require(Hit(1800,TouchEventType.TouchUp)==18,"track changed");
+        Hit(1800,TouchEventType.TouchDown);
+        require(Hit(1800,TouchEventType.TouchUp,9000)==18,"expired press");
+        Hit(1800,TouchEventType.TouchDown);
+        Meeting.Current=CallState.Sample;
+        require(Hit(1800,TouchEventType.TouchUp)==18,"meeting takes priority");
+        Meeting.Current=null;
+        require(MusicDeck.Ratio(1041,18)==0 && MusicDeck.Ratio(1450,18)==1,"music geometry");
+        require(MusicDeck.Ratio(1480,19)==0 && MusicDeck.Ratio(1788,19)==1,"headphone geometry");
+        require(MusicDeck.Hit(-1,18)==-1 && MusicDeck.Hit(2008,19)==-1,"reject outside");
+        var pods=new OutputInfo("AirPods",true,false,50,false,2,48000);
+        var speakers=pods with{Pods=false};
+        require(Earbuds.ShouldPause(pods,speakers,true,false,sample),"pause on output switch");
+        require(!Earbuds.ShouldPause(pods,speakers,true,true,sample),"do not pause in meeting");
+        require(!Earbuds.ShouldPause(pods,speakers,false,false,sample),"pause opt-in");
+        require(!Earbuds.ShouldPause(pods,speakers,true,false,sample with{Music=false}),"no auto pause video");
+        byte[] data=new byte[27];data[0]=7;data[1]=25;data[3]=0x14;data[4]=0x20;data[5]=0x15;data[6]=0xa9;data[7]=0xb4;
+        var left=PodLevels.Read(data);
+        require(left is {Left:100,Right:90,Case:40,LPower:true,RPower:true,CPower:false},"pro 2");
+        data[5]=0x75;data[6]=0x9a;
+        var right=PodLevels.Read(data);
+        require(left==right && NearbyPods.Combine([(20,21,left!),(20,117,right!)])==left,"mirrored buds");
+        require(NearbyPods.Combine([(20,21,left!),(20,117,right! with{Right=20})])==null,"mixed pods");
+        data[3]=0x24;require(PodLevels.Read(data)==left,"USB C model");
+        data[6]=0xff; data[7]=0xff;require(PodLevels.Read(data)==null,"unknown battery");
+        data[3]=1;data[6]=0x01;require(PodLevels.Read(data)==null && PodLevels.Read([7])==null,"invalid model or length");
+    }
+
     internal static int Regression()
     {
         testing = true;
@@ -187,6 +387,7 @@ partial class FarinaBook
             Directory.SetCurrentDirectory(test.FullName);
             CheckPanels(Require);
             CheckTools(Require);
+            CheckMusic(Require);
             Require(Swipe.Tests(), "gestures");
             FnOverlay.Check();
             AppStrip.Check();
@@ -246,9 +447,13 @@ partial class FarinaBook
                 Touch(TouchEventType.TouchUp,1888,duration);
             }
             Hold(1199);
+            Hold(1200);
+            Hold(1799);
+            Hold(8001);
+            Require(commands==0,"reject old threshold, 1799 ms and expired leave");
             Touch(TouchEventType.TouchDown,1888,0);
             Touch(TouchEventType.TouchMove,700,460);
-            Touch(TouchEventType.TouchUp,1888,1599);
+            Touch(TouchEventType.TouchUp,1888,2100);
             Require(commands==0,"short or cancelled leave");
             Touch(TouchEventType.TouchDown,1888,0);
             MeetingMonitor.Update("b","b","Webex",true,false,3,3,true,true,0,(_,_)=>{});
@@ -256,10 +461,10 @@ partial class FarinaBook
             Touch(TouchEventType.TouchMove,1888,1000);
             Report("b",true,true,true);
             Select();
-            Touch(TouchEventType.TouchUp,1888,1450);
+            Touch(TouchEventType.TouchUp,1888,2150);
             Require(commands==0,"leave cancelled when toolbar disappears");
-            Hold(1400);
-            Require(commands==1,"hold to leave");
+            Hold(1800);
+            Require(commands==1,"exactly 1800 ms to leave");
             Touch(TouchEventType.TouchDown,460,0);
             MeetingMonitor.Remove("b");
             Select();
@@ -328,6 +533,15 @@ partial class FarinaBook
             recovered.Load(false);
             recovered.Save([]);
             Require(File.ReadAllText(file + ".damaged") == "{" && File.ReadAllText(file + ".bak") == "[]", "recovery");
+            var apps=new[]{new Entry("one","1"),new Entry("two","2"),new Entry("three","3")};
+            store.Save(apps);
+            using(var icon=new System.Drawing.Bitmap(2,2)){
+                var before=store.Tiles=apps.Select(a=>new Tile(a,icon)).ToArray();
+                Require(store.Reorder(before,0,2) && global::Favorites.Parse(File.ReadAllText(file)).Select(e=>e.Name)
+                    .SequenceEqual(new[]{"two","three","one"}),"persistent reorder");
+                Require(!store.Reorder(before,2,1) && !store.Reorder(store.Tiles,1,1),"stale or unchanged drag");
+                Require(global::Favorites.Parse(File.ReadAllText(file+".bak")).SequenceEqual(apps),"reorder backup");
+            }
             var queue = new Adjustments();
             var calls = new List<int>();
             Task Apply(bool keys, int n)

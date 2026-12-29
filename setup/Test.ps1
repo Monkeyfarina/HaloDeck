@@ -32,11 +32,12 @@ foreach ($lang in 'en','it') {
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--self-test'
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--test-desktop'
     $diagnostic = & "$dir\FarinaBook.exe" --compatibility | Out-String | ConvertFrom-Json
-    if ($diagnostic.version -ne "0.11.0" -or $diagnostic.physicalTest -ne "Not run") { throw 'Diagnostic failed' }
+    if ($diagnostic.version -ne "0.12.0" -or $diagnostic.physicalTest -ne "Not run") { throw 'Diagnostic failed' }
     Invoke-SuiteTest "$dir\HaloDeck.exe" '--test-reader'
     Invoke-SuiteTest "$dir\HaloDeck.exe" '--tools-preview'
     foreach($page in 11..17){ Assert-PanelImage "$dir\tool-$page.png" 2008 }
-    Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview 11'
+    Invoke-SuiteTest "$dir\HaloDeck.exe" '--music-preview'
+    foreach($page in 12,13,14,15,11){Invoke-SuiteTest "$dir\FarinaBook.exe" "--preview $page"}
     Copy-Item "$dir\preview.png" "$dir\tools-$lang.png"
     if (Test-Path "$dir\webex.bin") { throw 'Unexpected personal settings' }
     if(Test-Path "$dir\preview.png"){Move-Item "$dir\preview.png" "$dir\previous-$lang.png"}

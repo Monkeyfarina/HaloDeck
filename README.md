@@ -1,43 +1,56 @@
+<div align="center">
+
 # FarinaBook
-**A single Windows 11 companion for your Intel MacBook Pro.**
 
-[Download FarinaBook Setup · x64](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.9.0/FarinaBook-Setup.exe) · [Italiano](docs/ITALIANO.md) · [Release notes and checksum](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.9.0) · [Build from source](setup/README.md)
+**Your Intel MacBook Pro, in tune with Windows 11**
 
-![HaloDeck Touch Bar on Windows](docs/cover.png)
+[![Get the Windows x64 beta](https://img.shields.io/badge/Download_Windows_x64-0.12.0_beta-86d5ff?style=for-the-badge)](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.12.0/FarinaBook-Setup.exe)
+[![MIT](https://img.shields.io/badge/License-MIT-91ebc0?style=for-the-badge)](LICENSE)
 
-Press **Win+A**. FarinaBook opens beside Quick Settings and hides when you dismiss it. The side panel runs in your session without adding a tray icon. HaloDeck is now the Touch Bar module of FarinaBook.
+[Italiano](docs/ITALIANO.md) · [Release notes & SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.12.0) · [Hardware compatibility](docs/WINDOWS-COMPATIBILITY.md) · [Build](setup/README.md)
 
-| Open | What you can do |
+![Home with favorites, centered playback controls and the active audio output](docs/home.png)
+
+</div>
+
+Press **Win+A** to open FarinaBook beside Quick Settings. Use **HaloDeck** on the Touch Bar for the controls you need while your hands are on the keyboard. The suite also handles trackpad navigation, brightness and app volume.
+
+> **Before installing** · Experimental, unsigned x64 build. Choose English or Italian. Desktop preview works without changing Apple drivers. Physical mode requires [separate preparation](docs/HARDWARE.md) and a fresh local build after upgrading. Tested on MacBookPro16,1. Other models need confirmation.
+
+## Now playing
+
+![Sample track with album artwork, seek bar, shuffle, repeat and AirPods volume](docs/music.png)
+
+Tap the note to see artwork, track position and playback controls. Supported music apps can open this view automatically. A recognized meeting takes priority. The previews use sample data.
+
+**Switch output, keep the same button.** When AirPods are the selected output, the volume key opens their panel. Otherwise it opens the regular volume slider.
+
+![Music controls with the standard volume button](docs/speakers.png)
+
+[Music and AirPods guide](docs/MUSIC.md#english) · Listening modes and Conversation Awareness require a compatible local NTPods service. Its current driver requires reduced boot protection. FarinaBook installs no such driver. This integration has been tested with simulated state only.
+
+## Arrange your Home
+
+Hold a favorite still for **0.52 seconds**. When the highlight appears, drag it to its new position and release. Pause near an edge to reach the next icon. A quick swipe just scrolls. The grid opens all nine slots.
+
+## Tools at your fingertips
+
+![Tools for PDF, mixer, focus, games and meetings](docs/tools-en.png)
+
+| While you… | Try this |
 | --- | --- |
-| **Meeting Mode** | Control the foreground meeting from the Touch Bar and Win+A. Web meetings require the [included extension](docs/MEETINGS.md#english). |
-| **Trackpad** | Adjust sensitivity, tap to click, natural scrolling and pinch to zoom. A long horizontal two-finger swipe sends Back or Forward to supported apps. Browsers with native gestures are excluded. |
-| **HaloDeck** | Try the on-screen bar or set up a prepared physical Touch Bar. Manage favorite apps, reconnect the panel and check Fn. |
-| **Keyboard, microphone and camera** | Adjust supported keyboard lighting, mute the default mic or change camera availability with Windows confirmation. |
-| **Power and settings** | Check battery and power plan, edit screen and sleep timers, open audio, display and network controls. |
+| Read a PDF | Jump to a page, save a bookmark and return to it. |
+| Work in Office | Use shortcuts for the supported foreground window. |
+| Play a game | Check elapsed time and battery or open the mixer. |
+| Take a break | Start a focus timer and keep its countdown on Home. |
 
-## New experimental beta · 0.11.0
+[Explore the tools](docs/TOOLS.md#english) · [Set up a private Webex shortcut](docs/TOOLS.md)
 
-[Download and release notes](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.11.0) · [Tools guide](docs/TOOLS.md#english) · [Verification](docs/VERIFICATION-0.11.0.md)
-
-![The Tools page on HaloDeck with PDF, mixer, focus, gaming and call preparation](docs/tools-en.png)
-
-Open **Win+A → Tools** or tap **‹ → Tools** on Home. Preview PDF pages by dragging, adjust individual audio sessions, start a silent focus timer and check your devices before a call. Pin a Webex invitation with its own icon. Automatic pages support selected desktop Office apps, PDF viewers and games.
-
-The unsigned beta replaces a previous installation. Physical mode requires a fresh local build. The link at the top still downloads 0.9.0. Review [supported hardware](docs/WINDOWS-COMPATIBILITY.md) before upgrading.
-
-## Previous experimental beta · 0.10.0
-
-[Try the experimental build](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.10.0) · [Check your model](docs/WINDOWS-COMPATIBILITY.md#english) · [Report a result](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md)
-
-Try **Win+A → HaloDeck → Compatibility** for a local summary. Share it only if you choose. This beta adds virtual Esc on wide panels and lets desktop users choose an extended Windows display. The physical T2 layouts have been tested offline. T1 models use HaloDeck Desktop. We welcome reports of successful tests and problems.
-
-The download at the top remains 0.9.0. The unsigned beta replaces an existing installation and requires a fresh local build for physical mode. Keep the previous installer available.
-
-## New in 0.9.0 beta
+## Meeting Mode
 
 ![Meeting Mode on the Touch Bar with a simulated Webex call](docs/meeting.png)
 
-Bring a supported lobby or call to the front. Tap to mute, toggle video, share or raise your hand when available. Hold **Leave** for 1.2 seconds and release on the same button. Press **Win+A** for more controls. Minimizing returns to Home unless a recognized picture-in-picture window stays visible.
+Bring a supported lobby or call to the front. Tap to mute, toggle video, share or raise your hand when available. Hold **Leave** for 1.8 seconds and release on the same button. Press **Win+A** for more controls. Minimizing returns to Home unless a recognized picture-in-picture window stays visible.
 
 We verified detection with **Webex desktop** and **Google Meet in Brave**. Teams, Zoom, Chrome and Edge still need live testing. See the [setup guide and test coverage](docs/MEETINGS.md#english).
 
@@ -60,7 +73,7 @@ Upgrading from HaloDeck 0.1.3? Quit the previous app and disable any custom star
 
 ![Home with an app grid, playback buttons and four system controls](docs/home.png)
 
-Tap the grid, choose up to nine apps in the order you want, then press **Save**. The first four appear on Home. Swipe left across the icons for the rest. The thin line below them tracks your position.
+Tap the grid, choose up to nine apps in the order you want, then press **Save**. The first four appear on Home. Swipe left across the icons for the rest. The marker tracks your position. Drag a favorite on Home or in the full grid to move it.
 
 ### Jump to the right moment
 

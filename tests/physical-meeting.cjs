@@ -19,7 +19,8 @@ async function until(page) {
   throw Error("No page "+page);
 }
 async function run(){
-  if(!status().includes(" page=0 ")) throw Error("Start from Home");
+  const fromMusic=process.argv[4]==="--from-music";
+  if(!status().includes(fromMusic?" page=18 ":" page=0 ")) throw Error("Unexpected starting page");
   const child=spawn(host.path,[host.allowed_origins[0],"--parent-window=0"],{windowsHide:true});
   child.stdout.resume();
   const report={id,session:1,service:"Webex",joined:true,caps:511,on:0,visible:false,focused:false,pip:true};
@@ -36,5 +37,6 @@ async function run(){
     report.pip=false;
     await until(0);
   }finally{clearInterval(timer);child.stdin.end();}
+  if(fromMusic) await until(18);
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1;});

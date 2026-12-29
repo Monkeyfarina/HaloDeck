@@ -1,37 +1,36 @@
 # FarinaBook per Windows 11
 
-[Scarica FarinaBook-Setup.exe](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.9.0/FarinaBook-Setup.exe) · [Note e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.9.0) · [English](../README.md)
+**Touch Bar, gesti del trackpad e comandi accanto alle impostazioni rapide del tuo Mac Intel.**
 
-Un solo installer per il pannello Win+A, il trackpad, i gesti e HaloDeck. La versione 0.9.0 è una beta per Windows 11 x64 e non ha una firma digitale.
+[Scarica FarinaBook 0.12.0 beta · Windows x64](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.12.0/FarinaBook-Setup.exe) · [Note e SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.12.0) · [English](../README.md)
 
-1. Scegli **Italiano** e decidi se avviare FarinaBook all’accesso.
-2. Avvia **FarinaBook** da Start. Premi **Win+A** o fai clic sull’area del volume. La colonna si apre accanto alle impostazioni rapide. Per chiuderla basta chiudere il pannello Windows.
-3. Apri **Trackpad** per regolare i gesti. Uno scorrimento orizzontale lungo con due dita invia Indietro o Avanti alle app compatibili. I browser con gesti nativi sono esclusi.
-4. In **HaloDeck** scegli **Anteprima** per provare la barra sullo schermo. Per usare la Touch Bar fisica chiudi prima l’anteprima e gli altri gestori della barra.
+![Home con preferiti e controlli multimediali](home.png)
 
-## Nuova beta sperimentale · 0.11.0
+Apri **Win+A** per gestire la suite. Scegli **HaloDeck → Anteprima** per provare la barra sul desktop. La beta è sperimentale, priva di firma digitale e sostituisce la versione precedente. Per la barra fisica ripeti la compilazione locale. Controlla prima [i modelli compatibili](WINDOWS-COMPATIBILITY.md).
 
-[Scarica la beta](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.11.0) · [Guida a Strumenti](TOOLS.md#italiano) · [Verifiche](VERIFICATION-0.11.0.md)
+## La musica sulla barra
 
-![Strumenti sulla Touch Bar con lettore PDF, mixer, timer, gioco e preparazione per le chiamate](tools-it.png)
+![Esempio del lettore con AirPods](music.png)
 
-Apri **Win+A → Strumenti** o tocca **‹ → Strumenti** dalla Home. Trascina il cursore per vedere le miniature dei PDF, regola il volume di una sola app, avvia un timer silenzioso o controlla i dispositivi prima di una call. Puoi salvare un invito Webex con la sua icona. Sono incluse pagine automatiche per alcune app Office desktop, PDF e giochi.
+Tocca la nota per visualizzare copertina e comandi. Il volume apre il pannello AirPods quando le cuffie sono selezionate. Le riunioni riconosciute hanno la precedenza. Le immagini usano dati di esempio.
 
-La beta senza firma digitale sostituisce la versione installata e richiede una nuova compilazione locale del modulo fisico. Il download in alto resta la 0.9.0. Consulta la [tabella dei modelli](WINDOWS-COMPATIBILITY.md) prima di aggiornare.
+[Guida a Musica e AirPods](MUSIC.md#italiano) · Rumore e rilevamento conversazione richiedono il servizio NTPods compatibile. Il driver attuale richiede protezioni di avvio ridotte. FarinaBook non lo installa. Integrazione verificata con dati simulati.
 
-## Beta sperimentale precedente · 0.10.0
+## Organizza i preferiti
 
-[Prova la beta sperimentale](https://github.com/Monkeyfarina/HaloDeck/releases/tag/v0.10.0) · [Controlla il tuo modello](WINDOWS-COMPATIBILITY.md#italiano) · [Segnala il risultato](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md)
+Tieni ferma un'icona per **0,52 secondi**. Quando si evidenzia, trascinala nella nuova posizione e rilasciala. Resta vicino al bordo del gruppo per scorrere alle altre icone. Uno swipe rapido scorre senza riordinare. Puoi usare anche la pagina completa con nove posti.
 
-Apri **Win+A → HaloDeck → Compatibilità** per vedere la diagnosi locale. Decidi tu se condividerla. La beta aggiunge Esc sulla barra larga e la scelta dello schermo esteso in modalità desktop. I profili T2 sono stati provati offline. Sui Mac T1 è disponibile HaloDeck Desktop. Ci aiutano anche le segnalazioni di prove riuscite.
+## Strumenti
 
-Il download in alto resta la 0.9.0. La beta sperimentale è priva di firma digitale, sostituisce la versione installata e richiede una nuova compilazione locale del modulo fisico. Conserva l'installer precedente.
+![PDF, mixer, focus, gioco e preparazione alla chiamata](tools-it.png)
+
+[Apri la guida a PDF, Office, gioco e scorciatoie Webex](TOOLS.md#italiano).
 
 ## Riunioni su Touch Bar e Win+A
 
-![Anteprima della Touch Bar con una chiamata Webex simulata](meeting.png)
+![Anteprima della Touch Bar con una chiamata Webex simulata](meeting-it.png)
 
-Porta in primo piano la schermata di ingresso o la chiamata. La Touch Bar mostra i comandi riconosciuti per microfono, video, condivisione e mano. Per uscire tieni premuto **Esci** per 1,2 secondi e rilascia sullo stesso tasto. Premi **Win+A** per gli altri comandi.
+Porta in primo piano la schermata di ingresso o la chiamata. La Touch Bar mostra i comandi riconosciuti per microfono, video, condivisione e mano. Per uscire tieni premuto **Esci** per 1,8 secondi e rilascia sullo stesso tasto. Premi **Win+A** per gli altri comandi.
 
 Abbiamo verificato il rilevamento con **Webex desktop** e **Google Meet su Brave**. Per le riunioni sul web carica l’[estensione inclusa nell’installer](MEETINGS.md#italiano). Teams, Zoom, Chrome ed Edge restano da provare in riunioni reali.
 

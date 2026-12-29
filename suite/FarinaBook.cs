@@ -79,7 +79,7 @@ partial class FarinaBook : Window
     {
         get
         {
-            return new[] { T("Panoramica", "Overview"), "HaloDeck", "Trackpad", T("Schermo", "Display"), T("Audio", "Sound"), T("Rete", "Network"), T("Energia", "Power"), T("Preferenze", "Preferences"), T("Mixer applicazioni", "App mixer"), T("Luce tastiera", "Keyboard backlight"), T("Riunione", "Meeting"), T("Strumenti", "Tools") };
+            return new[] { T("Panoramica", "Overview"), "HaloDeck", "Trackpad", T("Schermo", "Display"), T("Audio", "Sound"), T("Rete", "Network"), T("Energia", "Power"), T("Preferenze", "Preferences"), T("Mixer applicazioni", "App mixer"), T("Luce tastiera", "Keyboard backlight"), T("Riunione", "Meeting"), T("Strumenti", "Tools"), T("Musica","Music"), T("AirPods e uscita","AirPods & output"), T("Servizi musicali","Music services"), T("Ascolto AirPods","AirPods listening") };
         }
     }
     string[] glyph = { "\uE80F", "\uE765", "\uEFA5", "\uE7F4", "\uE767", "\uE701", "\uE83F", "\uE713" };
@@ -151,6 +151,7 @@ partial class FarinaBook : Window
     }
     void Navigate(int i)
     {
+        listeningOpen=i==15;
         page = i;
         if (i != 8)
             mixPage = 0;
@@ -195,7 +196,7 @@ partial class FarinaBook : Window
             Side();
         else
         {
-            Tool(9, 8, "\uE72B", () => Navigate(page == 8 ? 4 : 0), T("Indietro", "Back"));
+            Tool(9, 8, "\uE72B", () => Navigate(page==15 ? 13 : page is 13 or 14 ? 12 : page == 8 ? 4 : 0), T("Indietro", "Back"));
             Text(root, labels[page], 51, 14, 15, ink, true, 232);
             Tool(310, 8, "\uE711", () => { if (dock) { skip = true; dock = false; } Hide(); }, T("Nascondi", "Hide"));
             Detail();
@@ -314,7 +315,16 @@ partial class FarinaBook : Window
         drawnCall = Meeting.Current;
         Entry(6, "\uE714", labels[10], () => Navigate(10));
         Entry(7, "\uE74C", labels[11], () => Navigate(11));
-        ry = 386;
+        var song=MusicServices.Shared.Current;
+        if(!MusicServices.InCall && song.Music){
+            var row=Box(root,7,383,176,40,5,C(card));
+            var art=Box(row,4,4,32,32,4,C(dark?"174230":"E2F8EE"));
+            SetCover(art,song,7,18);
+            Text(row,string.IsNullOrEmpty(song.Name)?labels[12]:song.Name,43,3,12,ink,true,127);
+            Text(row,song.Service+"  ·  "+labels[12],43,20,11,sub,false,126);
+            Hot(row);Click(row,()=>Navigate(12),labels[12]);
+        }else Entry(8,"\uE8D6",labels[12],()=>Navigate(12));
+        ry = 427;
     }
 
     void Hot(Canvas c)
@@ -409,7 +419,7 @@ partial class FarinaBook : Window
             Canvas.SetLeft((B)knob.Parent, pos + 5);
             ((B)fill.Parent).Width = pos + 3;
 
-            percent.Text = n + (hi == 100 ? "%" : " / " + hi);
+            percent.Text = icon=="music"? MusicServices.Time(n) : n + (hi == 100 ? "%" : " / " + hi);
             last = n;
         };
         paint(value);
@@ -516,6 +526,10 @@ partial class FarinaBook : Window
         ry = 57;
         switch (page)
         {
+            case 12: MusicPanel(); break;
+            case 13: OutputPanel(); break;
+            case 14: ServicesPanel(); break;
+            case 15: ListeningPanel(); break;
             case 11:
                 Row(T("Lettore PDF","PDF reader"),T("Apri PDF","Open PDF"),DeskReader.Open);
                 Row("Webex",WebexLink.Available ? T("Gestisci link","Manage link") : T("Imposta link","Set link"),WebexLink.Configure);
@@ -752,7 +766,7 @@ partial class FarinaBook : Window
         {
             SourceInitialized += (s, e) => { var src = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this); src.AddHook((IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled) => { if (dock && msg == 0x21) { handled = true; return (IntPtr)3; } return IntPtr.Zero; }); };
             var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(155) };
-            watch.Tick += (s, e) => Follow();
+            watch.Tick += (s, e) => { Follow(); RefreshMusic(); };
             watch.Start();
             swipe = new Swipe();
             try
@@ -766,6 +780,7 @@ partial class FarinaBook : Window
             tick.Tick += (s, e) => { if (IsVisible) Refresh(false); };
             tick.Start();
         }
+        IsVisibleChanged+=(_,_)=>listeningOpen=IsVisible && page==15;
         KeyDown += (s, e) => { if (e.Key == Key.Escape) { if (page == 0) Hide(); else Navigate(0); } if (e.Key == Key.F5) Refresh(true); };
     }
     bool restart, preparing;
@@ -842,9 +857,28 @@ partial class FarinaBook : Window
         en = args.Contains("--en") || (!args.Contains("--it") && !UiLanguage.Italian);
         if (testing)
         {
+            if(args.Contains("--music-panels")){
+                var test=new FarinaBook();
+                foreach(int index in new[]{0,12,13,14,10}){
+                    Meeting.Current=index==10?CallState.Sample:null;
+                    test.Navigate(index);
+                    var area=test.root;
+                    var size=new Size(area.Width,area.Height);
+                    area.Measure(size);
+                    area.Arrange(new Rect(size));
+                    area.UpdateLayout();
+                    var bitmap=new RenderTargetBitmap((int)area.Width,(int)area.Height,96,96,PixelFormats.Pbgra32);
+                    bitmap.Render(area);
+                    var png=new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(bitmap));
+                    using var target=File.Create(IO.Combine(AppContext.BaseDirectory,"panel-"+index+".png"));
+                    png.Save(target);
+                }
+                return;
+            }
             if (args.Contains("--t1-demo")) previewProfile = TouchBarProfile.Identify("MacBookPro14,3", PanelBinding.Missing, false);
             if (args.Contains("--meeting-demo")) Meeting.Current=CallState.Sample;
-            if (previewPage < 0 || previewPage > 11) { Environment.ExitCode = 2; return; }
+            if (previewPage < 0 || previewPage > 15) { Environment.ExitCode = 2; return; }
             new Application().Run(new FarinaBook());
             return;
         }
@@ -877,6 +911,7 @@ partial class FarinaBook : Window
             win.Reveal();
         MeetingMonitor.Start();
         HaloEngine.Start(args.Contains("--browser-preview"));
+        if(args.Contains("--show-music"))DeskTools.Request(MusicDeck.Now);
         try
         {
             app.Run();

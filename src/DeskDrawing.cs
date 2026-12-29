@@ -9,14 +9,15 @@ internal sealed partial class DeskTools
         g.Clear(Color.Black);
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        using var font=new Font("Segoe UI Semibold",23,GraphicsUnit.Pixel);
-        using var small=new Font("Segoe UI Semibold",19,GraphicsUnit.Pixel);
-        using var icons=new Font("Segoe Fluent Icons",25,GraphicsUnit.Pixel);
+        using var font=new Font("Segoe UI Semibold",25,GraphicsUnit.Pixel);
+        using var small=new Font("Segoe UI Semibold",21,GraphicsUnit.Pixel);
+        using var icons=new Font("Segoe Fluent Icons",29,GraphicsUnit.Pixel);
         using var fmt=new StringFormat(StringFormatFlags.NoWrap){Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter};
         const int ice=0x9CCFFF, mint=0x77E0BF, coral=0xFFA9A0, lilac=0xCDBBFF, gold=0xFFD692, white=0xF5F7FC, gray=0x8391A1;
         Color Rgb(int rgb)=>Color.FromArgb(255,Color.FromArgb(rgb));
         void Fill(RectangleF rect,int rgb,int radius=16){
             if(rect.Width<1)return;
+            if(rect.Height==52){DeckFrame.Draw(g,rect.X,rect.Width,Rgb(rgb));return;}
             using var brush=new SolidBrush(Rgb(rgb));
             using var path=new GraphicsPath();
             float d=Math.Min(Math.Min(rect.Width,rect.Height),radius*2);
@@ -28,7 +29,7 @@ internal sealed partial class DeskTools
             g.DrawString(text,face,fg,new RectangleF(x,0,size,58),fmt);
         }
         void Key(int x,int span,string name,int color=white,string glyph="",int bg=0x1C2129,bool tight=false){
-            var box=new RectangleF(x*unit+5,4,unit*span-10,52);
+            var box=new RectangleF(x*unit+4,4,unit*span-8,52);
             Fill(box,start>=x && start<x+span ? 0x384B64 : bg,19);
             bool symbol=glyph!="";
             float reserve=symbol?44:0;
@@ -38,14 +39,15 @@ internal sealed partial class DeskTools
         void Slider(float level,int accent){
             var (first,end)=Rail(page);
             float left=first*unit+28, size=(end-first)*unit-56;
-            Fill(new(left,26,size,8),0x343D49,4);
+            DeckFrame.Draw(g,first*unit+4,(end-first)*unit-8,DeckFrame.Slate);
+            Fill(new(left,26,size,8),0x485262,4);
             if(level<0)return;
             float fraction=slide>=0?slide:Math.Clamp(level,0,1);
             Fill(new(left,26,size*fraction,8),accent,4);
             using var halo=new SolidBrush(Color.FromArgb(60,Rgb(accent)));
             float center=left+size*fraction;
             g.FillEllipse(halo,center-19,11,38,38);
-            g.FillEllipse(Brushes.White,center-13,17,26,26);
+            g.FillEllipse(Brushes.White,center-16,14,32,32);
         }
         string Percent(float level)=>level<0?"—":Math.Round(level*100)+"%";
         string charge=(mains?T("Rete","AC"):T("Batteria","Battery"))+"   "+(battery<0?"—":battery+"%");
@@ -104,6 +106,7 @@ internal sealed partial class DeskTools
                 Key(2,2,item?.Name??T("Nessun audio","No audio"),item?.Muted==true?coral:mint,item?.Muted==true?"\uE74F":"\uE767",0x112E2C);
                 Key(4,1,T("Altra","Next"),ice,"\uE76C");
                 Slider(item?.Level??-1,mint);
+                DeckFrame.Draw(g,9*unit+4,unit-8,DeckFrame.Slate);
                 Text(Percent(item==null?-1:slide>=0?slide:item.Level),9*unit,unit,mint,font);
                 Key(10,1,muted?T("Muto","Mute"):Percent(sound),muted?coral:ice,muted?"\uE74F":"\uE767",0x152536);
                 break;

@@ -31,6 +31,9 @@ internal static class HaloEngine
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
         Directory.CreateDirectory(data);
         Directory.SetCurrentDirectory(data);
+        MusicServices.LoadOptions();
+        SpotifyPresets.Start(stop.Token);
+        _=System.Threading.Tasks.Task.Run(()=>MusicServices.Shared.Watch(stop.Token));
         if (!Physical)
             return;
         worker = new Thread(() =>

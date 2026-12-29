@@ -1,6 +1,6 @@
-# Meeting Mode · 0.9.0 beta
+# Meeting Mode · 0.12.0 beta
 
-[FarinaBook Setup · Windows 11 x64](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.9.0/FarinaBook-Setup.exe) · [SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.9.0/FarinaBook-Setup.exe.sha256)
+[FarinaBook Setup · Windows 11 x64](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.12.0/FarinaBook-Setup.exe) · [SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.12.0/FarinaBook-Setup.exe.sha256)
 
 ![Simulated call on the Touch Bar](meeting.png)
 
@@ -13,7 +13,7 @@ Apri la schermata di ingresso o la riunione in primo piano. La Touch Bar passa a
 - **Webex, Teams e Zoom su Windows** usano i pulsanti accessibili dell’app. Non servono plugin desktop.
 - **Meet**, anche installato come app web, e le versioni web di tutti e quattro i servizi richiedono l’estensione in ciascun profilo che usi.
 - In **Win+A → Riunione → Apri cartella** trovi l’estensione. Nella pagina Estensioni di Brave, Chrome o Edge abilita la modalità sviluppatore, seleziona **Carica estensione non pacchettizzata** e scegli la cartella aperta. Ricarica le schede delle riunioni. Apri l’icona di FarinaBook per verificare il collegamento. Carica solo copie di cui conosci la provenienza. Dopo un aggiornamento, ricarica l’estensione dalla pagina Estensioni e aggiorna le schede già aperte.
-- Mic e Video indicano lo stato riconosciuto della riunione. Il cursore regola il **volume di sistema**. Tieni premuto **Esci** per 1,2 secondi, quindi rilascia sullo stesso tasto. Le eventuali richieste di conferma e la scelta dello schermo da condividere restano nell’app.
+- Mic e Video indicano lo stato riconosciuto della riunione. Il cursore regola il **volume di sistema**. Tieni premuto **Esci** per 1,8 secondi, quindi rilascia sullo stesso tasto. Le eventuali richieste di conferma e la scelta dello schermo da condividere restano nell’app.
 - Se mancano comandi, porta la chiamata in primo piano e mostra la barra degli strumenti. I controlli nascosti, ambigui o non disponibili possono rimanere disattivati. Con interfacce diverse da italiano e inglese il rilevamento può fallire. Il timer misura il tempo dall’inizio del rilevamento.
 - Se **Condividi** non apre la scelta dello schermo, premi il pulsante direttamente nella pagina della riunione. Il browser può richiedere un [gesto sulla pagina](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia#security).
 - Per scollegare il browser, rimuovi FarinaBook Meeting Mode da Estensioni. Per ripristinare il collegamento dopo uno spostamento della suite, riapri la cartella dal pannello e carica la nuova copia.
@@ -30,7 +30,7 @@ Windows desktop support uses accessible controls in Webex, Teams and Zoom. Googl
 2. In Brave, Chrome or Edge, open Extensions, turn on Developer mode, select **Load unpacked** and choose the folder. Only load trusted code. Repeat for each profile you use.
 3. After an upgrade, reload FarinaBook Meeting Mode from Extensions. Reload meeting tabs. Open the FarinaBook extension to check connectivity. Remove it from Extensions to disconnect a browser.
 
-Mic and video refer to the meeting. The slider changes system output volume. Hold **Leave** for 1.2 seconds and release on the same button. The app handles confirmations, screen selection and permission requests. The timer starts when FarinaBook detects the joined state. Show the toolbar if controls disappear. English and Italian labels are supported. Hidden, ambiguous or unavailable actions can be disabled. If **Share** does not open the screen picker, click Share in the meeting itself. The browser may require [a direct interaction with the page](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia#security).
+Mic and video refer to the meeting. The slider changes system output volume. Hold **Leave** for 1.8 seconds and release on the same button. The app handles confirmations, screen selection and permission requests. The timer starts when FarinaBook detects the joined state. Show the toolbar if controls disappear. English and Italian labels are supported. Hidden, ambiguous or unavailable actions can be disabled. If **Share** does not open the screen picker, click Share in the meeting itself. The browser may require [a direct interaction with the page](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia#security).
 
 ## Integration and testing
 

@@ -21,7 +21,7 @@ internal sealed record CallState(string Id, string Service, bool Joined, bool Pi
 // visible on pointer down, even if a different meeting takes focus before release.
 internal static class Meeting
 {
-    internal const int Hold = 1200;
+    internal const int Hold = 1800;
     internal static volatile CallState? Current;
     internal static volatile bool InBackground;
     internal static Action<CallState,CallKey>? Dispatch;
@@ -78,9 +78,9 @@ internal sealed class MeetingBar
         var save = g.Save();
         g.ScaleTransform(w / 2008f, 1);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var font = new Font("Segoe UI Semibold",23,GraphicsUnit.Pixel);
-        using var symbol = new Font("Segoe Fluent Icons",26,GraphicsUnit.Pixel);
-        using var hand = new Font("Segoe UI Symbol",26,GraphicsUnit.Pixel);
+        using var font = new Font("Segoe UI Semibold",25,GraphicsUnit.Pixel);
+        using var symbol = new Font("Segoe Fluent Icons",31,GraphicsUnit.Pixel);
+        using var hand = new Font("Segoe UI Symbol",30,GraphicsUnit.Pixel);
         using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
         void Label(string s, float x, float width, int rgb = 0xF5F7FB, bool icon = false)
         {
@@ -90,6 +90,7 @@ internal sealed class MeetingBar
         void Pill(int x, int y, int width, int height, int color)
         {
             if (width <= 0) return;
+            if(height==52){DeckFrame.Draw(g,x,width,Color.FromArgb(255,Color.FromArgb(color)));return;}
             using var brush = new SolidBrush(Color.FromArgb(255,Color.FromArgb(color)));
             using var path = new GraphicsPath();
             int d = Math.Min(width, height);
@@ -104,7 +105,7 @@ internal sealed class MeetingBar
         void Key(int i, string glyph, string title)
         {
             var key = keys[i];
-            int x = edges[i]+5, width = edges[i+1]-edges[i]-10;
+            int x = edges[i]+4, width = edges[i+1]-edges[i]-8;
             bool enabled = call.Has(key), on = call.Active(key);
             int color = !enabled ? 0x727882 : i==6 ? 0xFFB8BD : on ? 0x76E2CC : i<=2 ? 0xFFB8BD : 0xB6D7FF;
             Pill(x,4,width,52, pressed==i ? 0x384353 : !enabled ? 0x121417 : i==6 ? 0x551E29 : on ? 0x11312F : 0x20232A);
@@ -116,15 +117,16 @@ internal sealed class MeetingBar
         Key(2,"\uE714",!call.Has(CallKey.Cam) ? "Video  —" : call.Active(CallKey.Cam) ? "Video  ·  On" : "Video  ·  Off");
         Key(3,"\uE72D",call.Active(CallKey.Share) ? T("Interrompi","Stop sharing") : T("Condividi","Share"));
         Key(4,"\u270B",call.Active(CallKey.Hand) ? T("Abbassa","Lower hand") : T("Alza mano","Raise hand"));
+        DeckFrame.Draw(g,edges[5]+4,edges[6]-edges[5]-8,DeckFrame.Slate);
         Label(muted ? "\uE74F" : "\uE767",1312,60,0xC5D8F7,true);
         Pill(1380,26,280,8,0x363C46);
         if (volume >= 0) {
             int fill = (int)(280 * Math.Clamp(volume,0,1));
             Pill(1380,26,fill,8,0x99C8FF);
-            Pill(1367+fill,17,26,26,0xF6F8FF);
+            Pill(1364+fill,14,32,32,0xF6F8FF);
         }
         Label(volume < 0 ? "—" : Math.Round(volume*100)+"%",1672,82);
-        Key(6,"\uE778",T("Esci  ·  1,2 s","Leave  ·  1.2 s"));
+        Key(6,"\uE778",T("Esci","Leave"));
         g.Restore(save);
     }
     internal static void Preview(bool wide)

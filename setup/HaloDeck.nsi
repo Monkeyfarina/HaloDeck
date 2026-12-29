@@ -15,10 +15,10 @@ InstallDir "$LOCALAPPDATA\Programs\FarinaBook"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
 !insertmacro MUI_RESERVEFILE_LANGDLL
-VIProductVersion "0.11.0.0"
+VIProductVersion "0.12.0.6"
 VIAddVersionKey "ProductName" "FarinaBook"
 VIAddVersionKey "FileDescription" "FarinaBook Setup (Windows x64)"
-VIAddVersionKey "FileVersion" "0.11.0"
+VIAddVersionKey "FileVersion" "0.12.0"
 VIAddVersionKey "LegalCopyright" "FarinaBook contributors"
 !define MUI_ICON "..\src\HaloDeck.ico"
 !define MUI_UNICON "..\src\HaloDeck.ico"
@@ -159,7 +159,7 @@ Section "FarinaBook + HaloDeck" Main
   CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Fn - $(FnOn).lnk" "$INSTDIR\FnSetup.exe" "--enable"
   CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Fn - $(FnOff).lnk" "$INSTDIR\FnSetup.exe" "--remove"
   WriteRegStr HKCU "${KEY}" "DisplayName" "FarinaBook"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.11.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.12.0"
   WriteRegStr HKCU "${KEY}" "Publisher" "FarinaBook contributors"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\FarinaBook.exe"

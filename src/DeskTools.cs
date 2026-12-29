@@ -8,7 +8,7 @@ internal sealed partial class DeskTools
     internal static volatile bool Automatic=true;
     internal static void Request(int page)
     {
-        if(page is Hub or Focus or Game or Mixer or BeforeCall && Meeting.Current==null)
+        if(page is Hub or Focus or Game or Mixer or BeforeCall or MusicDeck.Now or MusicDeck.Ears && Meeting.Current==null)
             Interlocked.Exchange(ref wanted,page);
     }
     readonly FocusTimer timer=new();
@@ -16,6 +16,7 @@ internal sealed partial class DeskTools
     WorkContext active,pressed;
     DeskReader.Snapshot? book,atDown;
     DeskMixer.Channel? channel;
+    MenuSwipe menuSwipe;
     int start=-1, pressedPage, previewPage;
     long pressedAt, scanAt, gameAt, noticeUntil, nextBattery;
     string notice="";
@@ -39,7 +40,7 @@ internal sealed partial class DeskTools
         channel=null;
     }
     internal static bool MaySwitch(bool fn,bool meeting,bool background,bool touched,int page) =>
-        !fn && !meeting && !background && !touched && page is 0 or 5 or Office or Reader or Game;
+        !fn && !meeting && !background && !touched && page is 0 or 5 or MusicDeck.Now or Office or Reader or Game;
     internal int Tick(int page,long now,bool fn,bool call,bool background,bool pressedKey)
     {
         if(call || background) {Interlocked.Exchange(ref wanted,0); scanAt=0;active=WorkContext.Empty;return page;}
@@ -75,7 +76,7 @@ internal sealed partial class DeskTools
         if(active!=current && current.Kind==DeskKind.Game)gameAt=now;
         active=current;
         bool managed=page is Office or Reader || (page==Game && autoPage);
-        if(!managed && page is not (0 or 5) && current.Kind!=DeskKind.Reader)return page;
+        if(!managed && page is not (0 or 5 or MusicDeck.Now) && current.Kind!=DeskKind.Reader)return page;
         int target=PageFor(current.Kind);
         if(target==Reader)book=DeskReader.Current;
         autoPage=target!=0;
@@ -104,12 +105,17 @@ internal sealed partial class DeskTools
         var (left,end)=Rail(page);
         if(type==TouchEventType.TouchDown){
             Cancel();
+            menuSwipe.Begin(x);
             start=cell; pressedPage=page; pressedAt=now; pressed=active; atDown=book; channel=mixer.Selected;
         }
         if(start<0)return page;
         if(pressedPage!=page || now-pressedAt>8000 || Meeting.Current!=null) { Cancel(); return page; }
         bool rail=start>=left && start<end;
-        if(!rail && cell!=start) {Cancel();return page;}
+        if(!rail && menuSwipe.Consume(x,width,cell!=start,type,out bool back)){
+            if(type==TouchEventType.TouchUp)Cancel();
+            if(back){autoPage=false;return page==Hub?0:Hub;}
+            return page;
+        }
         if(rail) {
             if(raw<left-1 || raw>end){ Cancel();return page; }
             slide=Position(x,width,left,end);

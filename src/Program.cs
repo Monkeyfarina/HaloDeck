@@ -26,6 +26,15 @@ class HaloDeck
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
             if (args.Contains("--meeting-preview")) { MeetingBar.Preview(args.Contains("--wide")); return 0; }
             if (args.SequenceEqual(["--tools-preview"])) { DeskTools.Preview(); return 0; }
+            if (args.SequenceEqual(["--music-preview"])) { MusicDeck.Preview(); return 0; }
+            if (args.SequenceEqual(["--home-preview"])) { HomePreview.Local(); return 0; }
+            if (args.SequenceEqual(["--check-pods"])) {
+                NearbyPods.Scan();
+                if(!SpinWait.SpinUntil(()=>!NearbyPods.Scanning,11000))return 2;
+                var b=NearbyPods.Values;
+                Console.WriteLine($"{NearbyPods.State} L={b?.L} R={b?.R} Case={b?.Box}");
+                return b==null?1:0;
+            }
             if (args.SequenceEqual(["--test-reader"])) {
                 try { Task.Run(DeskReader.Check).GetAwaiter().GetResult(); return 0; }
                 catch(Exception error){ Console.Error.WriteLine(error.GetType().Name+" "+error.HResult); return 1; }
@@ -100,14 +109,14 @@ class HaloDeck
             using var content = new Bitmap(w, h, PixelFormat.Format32bppArgb);
             using var wideFrame = layout.Origin == 0 ? null : new Bitmap(frameWidth, h, PixelFormat.Format32bppArgb);
             var bmp = wideFrame ?? content;
-            using var font = new Font("Segoe UI Semibold", 24, FontStyle.Regular, GraphicsUnit.Pixel);
+            using var font = new Font("Segoe UI Semibold", 26, FontStyle.Regular, GraphicsUnit.Pixel);
             using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             Color[][] palettes ={
  new[]{Color.FromArgb(135,197,247),Color.FromArgb(236,241,247),Color.FromArgb(177,196,216)},
  new[]{Color.FromArgb(149,209,196),Color.FromArgb(239,244,242),Color.FromArgb(172,196,190)},
  new[]{Color.FromArgb(225,193,148),Color.FromArgb(245,241,235),Color.FromArgb(199,190,181)}};
-            var display=new DisplayLight(); if(test){display.Level=42;foreach(int idx in Enumerable.Range(0,5))if(DisplayLight.HomeSlot((int)(w*(10.5+idx)/15),w)!=(idx==0?12:idx+7))throw new Exception("Home mapping");}
- int Slot(int x,int screen)=>screen==0?DisplayLight.HomeSlot(x,w): Math.Clamp(x, 0, w - 1) * (screen == 3 ? 13 : 12) / w;
+            var display=new DisplayLight(); if(test){display.Level=42;HomeBar.Check();}
+ int Slot(int x,int screen)=>screen==0?HomeBar.Hit(x,w): Math.Clamp(x, 0, w - 1) * (screen == 3 ? 13 : 12) / w;
             int FunctionKey(int x) => Slot(x, 3) == 0 ? 0 : 111 + Slot(x, 3);
             if (test)
             {
@@ -120,6 +129,9 @@ class HaloDeck
             }
             int page = 0, shownPage = -1, theme = 0, down = -1, cpu = 0, touches = 0;
             var strip = new AppStrip(w);
+            var reorder=new FavoriteDrag(w);
+            var swipe=new PageSwipe(w);
+            bool podsShown=false,podsDown=false;
             Tile[]? visible = null;
             int lastFavorites = -1;
             if (test)
@@ -145,8 +157,12 @@ class HaloDeck
                 sound.Refresh();
             else
                 sound.Level = .42f;
-            var player = new Player();
-            if (!test)
+            var player = embedded ? MusicServices.Shared : new Player();
+            var music=new MusicDeck();
+            long homeDown=0;
+            bool suppressMusic=false,returnMusic=false;
+            Track homeTrack=Track.Empty;
+            if (!test && !embedded)
                 _ = Task.Run(() => player.Watch(stop));
             int back = 0, drag = 0;
             long timeout = 0, hold = 0;
@@ -165,6 +181,7 @@ class HaloDeck
             bool badgeShown=false;
             void DiscardInput()
             {
+                music.Leave();
                 tools.Cancel();
                 q.Clear();
                 layout.Cancel();
@@ -226,10 +243,11 @@ class HaloDeck
                     privacy.Read();
                 }
                 var track = player.Current;
+                music.Expire(tick);
                 if (test && page == 5)
                     track = new(null, "sample", false, true, 0, 295, frame == 5 ? 0 : frame == 6 ? 295 : 99, 1, tick);
-                if (!test && tick>=nextAudio && drag!=1 && !tools.Touching) {
-                    nextAudio=tick+(page is 4 or 10 or DeskTools.Game or DeskTools.Mixer or DeskTools.BeforeCall ? 850:2400);
+                if (!test && tick>=nextAudio && drag!=1 && !tools.Touching && !music.Touching) {
+                    nextAudio=tick+(page is 4 or 10 or DeskTools.Game or DeskTools.Mixer or DeskTools.BeforeCall or MusicDeck.Now or MusicDeck.Ears ? 850:2400);
                     sound.Refresh();
                 }
                 if (!test && fn.Change(fn.Read(tick), tick, ref page, ref timeout))
@@ -240,24 +258,33 @@ class HaloDeck
                 }
                 var call = Meeting.Current;
                 bool background = Meeting.InBackground;
+                bool showSong=track.Music && !background && call==null;
                 if (!test && !fn.Active && (lastCall != call?.Id || (background && !wasBackground) || (page == 10 && call == null)))
                 {
                     DiscardInput();
+                    if(lastCall==null && !wasBackground) returnMusic=page is MusicDeck.Now or MusicDeck.Ears || (page==4 && back==MusicDeck.Now);
+                    opened="";
                     back = 0;
+                    player.Pinned=null;
                     page = call == null ? 0 : 10;
                     if (call != null) dev?.WakeForFn();
                     lastCall = call?.Id;
                 }
+                if(!fn.Active && call==null && !background && (returnMusic || wasBackground)){
+                    if(returnMusic && showSong && page==0){page=MusicDeck.Now;opened=track.Id;}
+                    returnMusic=false;
+                }
                 if (!fn.Active) wasBackground = background;
                 if(!test){
                     int epoch=tools.Epoch;
-                    int next=tools.Tick(page,tick,fn.Active,call!=null,background,down>=0 || layout.Held);
+                    int next=tools.Tick(page,tick,fn.Active,call!=null,background,down>=0 || layout.Held || music.Touching);
                     if(next!=page || epoch!=tools.Epoch){
                         DiscardInput();
                         page=next;
                         if(page>=DeskTools.Hub) opened=track.Id;
                         shownPage=-1;
                         if(page==DeskTools.BeforeCall){privacy.Read();sound.Refresh();}
+                        if(page==MusicDeck.Ears)music.OpenPods();
                     }
                 }
                 if (drag == 2 && (origin.Id != track.Id || !track.Seek))
@@ -267,43 +294,48 @@ class HaloDeck
                     hold = 0;
                     browser.Dispose();
                 }
-                if (!test && !fn.Active && down < 0)
+                if (!test && !fn.Active && down < 0 && !music.Touching && !tools.Touching && !layout.Held)
                 {
                     if (page == 4 && tick > timeout)
                         page = back;
                     if((page==8||page==9)&&tick > timeout)
                         page = 0;
-                    if (!track.Playing)
-                        opened = "";
+                    if (!track.Playing){opened = "";suppressMusic=false;}
                     if (track.Source == null)
                     {
+                        suppressMusic=false;
                         opened = "";
                         if (page == 5)
                             page = 0;
                         if (back == 5)
                             back = 0;
                     }
-                    else if (call == null && !background && track.Playing && track.Auto && track.Id != opened && page is 0 or 1 or 2)
+                    else if (call == null && !background && track.Id != opened)
                     {
-                        page = 5;
-                        opened = track.Id;
+                        var targetPage=MusicServices.Destination(page,track,false,false,suppressMusic,player.Pinned!=null);
+                        if(page!=targetPage){page=targetPage;opened=track.Id;}
                     }
                 }
-                bool dirty=page!=shownPage || strip.Offset!=strip.Target;
+                bool podsOnHome=HomeBar.UsePods(Earbuds.Route,background || call!=null || MusicServices.InCall);
+                bool dirty=page!=shownPage || strip.Offset!=strip.Target || page==0 && podsShown!=podsOnHome;
                 if(page==0 && badgeShown!=(tools.Badge(tick)!=null))dirty=true;
                 if (visible != fav.Tiles)
                 {
                     dirty=true;
                     visible = fav.Tiles;
                     strip.Reset(visible.Length);
-                    if (drag == 4)
+                    if (drag == 4 || page==6 && down>=0)
                     {
+                        reorder.Cancel();
                         drag = 0;
                         down = -1;
                     }
                 }
+                if(down<0)reorder.Cancel();
+                else if(tick-homeDown>12000 && reorder.Source>=0){DiscardInput();reorder.Cancel();dirty=true;}
+                else reorder.Tick(tick);
                 if (drag != 4)
-                    strip.Step();
+                    strip.Step(tick);
                 while (q.TryDequeue(out var raw))
                 {
                     dirty=true;
@@ -314,6 +346,7 @@ class HaloDeck
                     }
                     if (dev != null && dev.WakeOnly(raw.TouchEventType))
                     {
+                        music.Cancel();
                         tools.Cancel();
                         layout.Cancel();
                         callBar.Cancel();
@@ -326,6 +359,7 @@ class HaloDeck
                     var action = layout.Route(raw.X, raw.TouchEventType, targetWindow, Environment.TickCount64);
                     if (action != BarAction.Content)
                     {
+                        music.Cancel();
                         tools.Cancel();
                         callBar.Cancel();
                         down = -1;
@@ -335,6 +369,13 @@ class HaloDeck
                         continue;
                     }
                     var e = layout.Origin == 0 ? raw : new TouchEventArgs(raw.X - layout.Origin, raw.Y, raw.TouchEventType);
+                    if(page is MusicDeck.Now or MusicDeck.Ears){
+                        page=music.Touch(page,(int)((long)e.X*2008/w),e.TouchEventType,tick,player,track,sound);
+                        if(page==0){opened=track.Id;suppressMusic=true;}
+                        if(page==4){back=MusicDeck.Now;timeout=tick+4000;sound.Refresh();}
+                        if(e.TouchEventType==TouchEventType.TouchUp)touches++;
+                        continue;
+                    }
                     if (page>=DeskTools.Hub) {
                         page=tools.Touch(page,e.TouchEventType,e.X,w,Environment.TickCount64,sound);
                         if(e.TouchEventType==TouchEventType.TouchUp)touches++;
@@ -350,11 +391,16 @@ class HaloDeck
                     if (e.TouchEventType == TouchEventType.TouchDown)
                     {
                         down = e.X;
+                        swipe.Begin(page,down);
+                        podsDown=podsShown;
+                        homeDown=tick;
+                        reorder.Begin(page,e.X,tick,visible.Length,strip);
+                        homeTrack=track;
                         drag = 0;
                         if (page == 0 && slot >= 1 && slot <= 3)
                         {
                             drag = 4;
-                            strip.Begin(e.X);
+                            strip.Begin(e.X,tick);
                         }
                         if(page==9&&slot>=2&&slot<9&&display.Level>=0)drag=5;
  if(page==8&&slot >= 2 && slot < 9)
@@ -369,7 +415,7 @@ class HaloDeck
                         {
                             drag = 2;
                             origin = track;
-                            if (enablePreview)
+                            if (enablePreview && !track.Music)
                                 lock (player.Gate)
                                     browser.Begin(player.Title);
                         }
@@ -389,9 +435,20 @@ class HaloDeck
                         }
                         continue;
                     }
+                    if(reorder.Move(e.X,tick)){
+                        if(up){
+                            touches++;
+                            if(fav.Reorder(visible,reorder.Source,reorder.Target)){
+                                visible=fav.Tiles;
+                                if(page==0)strip.Offset=strip.Target=reorder.Offset;
+                            }
+                            reorder.Cancel();down=-1;drag=0;
+                        }
+                        continue;
+                    }
                     if (drag == 4)
                     {
-                        int choice = strip.Move(e.X, up);
+                        int choice = strip.Move(e.X,up,tick);
                         if (up)
                         {
                             touches++;
@@ -444,14 +501,18 @@ class HaloDeck
                         }
                         continue;
                     }
-                    if (!up)
-                        continue;
+                    swipe.Move(e.X,slot!=Slot(down,page));
+                    if (!up)continue;
                     touches++;
-                    // A tap crossing into another cell must not activate its neighbour.
-                    // Keep the deliberate horizontal page swipe and slider drags.
-                    if (slot != Slot(down, page) && (page is 4 or 5 or 6 || Math.Abs(e.X - down) <= 110))
+                    if(swipe.Moved || page!=swipe.StartPage)
                     {
-                        down = -1;
+                        int next=swipe.Destination(page,back);
+                        if(next!=page){
+                            page=next;
+                            opened=track.Id;
+                            if(page==0)suppressMusic=true;
+                        }
+                        down=-1;
                         continue;
                     }
                     if (page == 4)
@@ -479,15 +540,13 @@ class HaloDeck
                     }
                     else if (page == 6)
                     {
-                        if (slot == 0 || Math.Abs(e.X - down) > 110)
+                        if (slot == 0)
                             page = 0;
                         else if (slot >= 10)
                             fav.Edit();
                         else if (slot == Slot(down, 6))
                             fav.Tap(slot);
                     }
-                    else if (Math.Abs(e.X - down) > 110)
-                        page = (page + (down > e.X ? 1 : 3)) % 4;
                     else if (page == 3)
                     {
                         int key = FunctionKey(e.X);
@@ -504,7 +563,8 @@ class HaloDeck
                             page = 6;
                         else if (slot < 5)
                         {
-                            page = track.Source != null ? 5 : 1;
+                            page = slot==3?MusicDeck.Now:track.Source != null ? 5 : 1;
+                            if(slot==3)suppressMusic=false;
                             opened = track.Id;
                         }
                         else if (slot < 7)
@@ -537,16 +597,25 @@ class HaloDeck
                                 break;
 
                             case 4:
-                                Press(177);
+                                if(showSong)player.Send(homeTrack,Controls.Prev);else Press(177);
                                 break;
                             case 5:
-                                Press(179);
+                                if(HomeBar.OpenMusic(tick-homeDown,background)){
+                                    page=MusicDeck.Now;opened=track.Id;suppressMusic=false;
+                                }
+                                else if(showSong)player.Send(homeTrack,Controls.Toggle);
+                                else Press(179);
                                 break;
                             case 6:
-                                Press(176);
+                                if(showSong)player.Send(homeTrack,Controls.Next);else Press(176);
                                 break;
                             case 7:
                                 page = 7;
+                                break;
+                            case HomeBar.Music:
+                                if(!background && call==null){
+                                    page=MusicDeck.Now;opened=track.Id;suppressMusic=false;
+                                }
                                 break;
                             case 12:page=9;timeout=tick+4000;display.Refresh();break;
  case 8:
@@ -566,6 +635,12 @@ class HaloDeck
                                 privacy.ToggleCamera();
                                 break;
                             case 11:
+                                if(podsDown!=podsOnHome)break;
+                                if(podsOnHome){
+                                    page=MusicDeck.Ears;music.OpenPods();opened=track.Id;
+                                    sound.Refresh();
+                                    break;
+                                }
                                 back = 0;
                                 page = 4;
                                 timeout = tick + 4000;
@@ -614,12 +689,12 @@ class HaloDeck
                 }
                 // Input, Fn, power and call detection keep running between frames.
                 // Idle USB panels need only an occasional refresh, not a full stream.
-                if(!test && dev!=null && !dirty && tick<nextDraw && drag==0 && down<0 && !tools.Touching && !layout.Held) {
+                if(!test && dev!=null && !dirty && tick<nextDraw && drag==0 && down<0 && !tools.Touching && !music.Touching && !layout.Held) {
                     Thread.Sleep(29);
                     continue;
                 }
-                nextDraw=tick+(page switch{1=>55,5=>130,10=>90,DeskTools.Reader=>160,DeskTools.Office=>300,4 or 8 or 9=>250,_=>850});
-                if (enablePreview && !test && drag == 2 && origin.Id == track.Id && player.Rejected <= tick)
+                nextDraw=tick+(page switch{1=>55,5=>130,10=>90,MusicDeck.Now when track.Playing=>380,DeskTools.Reader=>160,DeskTools.Office=>300,4 or 8 or 9=>250,_=>850});
+                if (enablePreview && !test && !track.Music && drag == 2 && origin.Id == track.Id && player.Rejected <= tick)
                     browser.Update();
                 else
                     browser.Dispose();
@@ -629,51 +704,41 @@ class HaloDeck
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                     Color C(int x) => palettes[theme][x];
-                    void Glass(RectangleF r, bool lit = false)
-                    {
-                        var c = lit ? C(0) : Color.FromArgb(160, 178, 205);
-                        using var body = new LinearGradientBrush(r, Color.Black, Color.Black, 90f);
-                        body.InterpolationColors = new ColorBlend
-                        {
-                            Colors = new[] { Color.FromArgb(93, c), Color.FromArgb(48, c), Color.FromArgb(32, c), Color.FromArgb(56, c) },
-                            Positions = new[] { 0f, .16f, .74f, 1f }
-                        };
-                        using var path = new GraphicsPath();
-                        path.AddRoundedRectangle(r, new SizeF(46, 46));
-                        g.FillPath(body, path);
-                        using var edgeBrush = new LinearGradientBrush(r, Color.FromArgb(133, c), Color.FromArgb(49, c), 90f);
-                        using var edge = new Pen(edgeBrush, 1.3f);
-                        g.DrawPath(edge, path);
-                    }
+                    void Glass(RectangleF r, bool lit = false) =>
+                        DeckFrame.Draw(g,r.X,r.Width,lit?DeckFrame.Active:DeckFrame.Slate);
                     void Key(int x, int n, string s, int col)
                     {
                         float unit = w / (page == 3 ? 13f : 12f);
-                        var r = new RectangleF(unit * x + 6, 4, unit * n - 12, 52);
-                        if (!(page == 5 && x is 2 or 9) && !((page==8||page==9)&&x==9) && !(page == 4 && x == 10))
-                            Glass(r, down >= 0 && Slot(down, page) >= x && Slot(down, page) < x + n);
+                        var r = new RectangleF(unit * x + 4, 1, unit * n - 8, 58);
+                        Glass(r, down >= 0 && !swipe.Moved && Slot(down, page) >= x && Slot(down, page) < x + n);
                         using var fg = new SolidBrush(C(col));
                         g.DrawString(s, font, fg, r, fmt);
                     }
                     void Slider(int left, int right, double fraction, bool enabled)
                     {
                         float x = w * left / 12f + inset, end = w * right / 12f - inset, pos = x + (end - x) * (float)Math.Clamp(fraction, 0, 1);
-                        using var rail = new Pen(Color.FromArgb(61, 65, 75), 8) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                        DeckFrame.Draw(g,w*left/12f+4,w*(right-left)/12f-8,DeckFrame.Slate);
+                        using var rail = new Pen(Color.FromArgb(75, 82, 95), 10) { StartCap = LineCap.Round, EndCap = LineCap.Round };
                         using var grad = new LinearGradientBrush(new PointF(x, 30), new PointF(end, 30), C(0), C(1));
-                        using var fill = new Pen(grad, 8) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                        using var fill = new Pen(grad, 10) { StartCap = LineCap.Round, EndCap = LineCap.Round };
                         g.DrawLine(rail, x, 30, end, 30);
                         if (pos > x)
                             g.DrawLine(fill, x, 30, pos, 30);
                         if (enabled)
                         {
                             using var glow = new SolidBrush(Color.FromArgb(48, C(0)));
-                            g.FillEllipse(glow, pos - 19, 11, 38, 38);
-                            g.FillEllipse(Brushes.Black, pos - 15, 15, 30, 30);
+                            g.FillEllipse(glow, pos - 22, 8, 44, 44);
+                            g.FillEllipse(Brushes.Black, pos - 18, 12, 36, 36);
                             using var knob = new LinearGradientBrush(new PointF(pos, 17), new PointF(pos, 43), Color.White, Color.FromArgb(209, 222, 239));
-                            g.FillEllipse(knob, pos - 13, 17, 26, 26);
+                            g.FillEllipse(knob, pos - 16, 14, 32, 32);
                         }
                     }
                     string volume = sound.Level < 0 ? "—" : Math.Round(sound.Level * 100) + "%";
-                    if (page>=DeskTools.Hub) tools.Draw(g,w,page,tick,sound.Level,sound.Muted,privacy.Mic,privacy.Cam);
+                    if(page is MusicDeck.Now or MusicDeck.Ears){
+                        var old=g.Save();g.ScaleTransform(w/2008f,1);
+                        music.Draw(g,page,player,track,sound,tick);g.Restore(old);
+                    }
+                    else if (page>=DeskTools.Hub) tools.Draw(g,w,page,tick,sound.Level,sound.Muted,privacy.Mic,privacy.Cam);
                     else if (page == 10 && call != null) callBar.Draw(g,w,call,sound.Level,sound.Muted,tick);
                     else if (page == 4)
                     {
@@ -733,7 +798,8 @@ class HaloDeck
                         {
                             Key(0, 1, "‹  Home", 1);
                             Key(1, 2, UiLanguage.T("Preferiti", "Favorites"), 1);
-                            Key(3, 2, UiLanguage.T("Riproduzione", "Playback"), 1);
+                            Key(3, 1, UiLanguage.T("♫  Musica", "♫  Music"), 0);
+                            Key(4, 1, "Video", 1);
                             Key(5, 2, UiLanguage.T("Sistema", "System"), 1);
                             Key(7, 2, "F1 – F12", 1);
                             Key(9, 2, UiLanguage.T("Strumenti", "Tools"), 0);
@@ -741,117 +807,10 @@ class HaloDeck
                         }
                         else if (page == 0)
                         {
-                            float unit = w / 12f;
-                            void Group(int first, int count)
-                            {
-                                var rect = new RectangleF(first * unit + 7, 4, count * unit - 14, 52);
-                                Glass(rect, first == 0);
-                                using var edge = new Pen(Color.FromArgb(65, 180, 200, 224), 1);
-                                for (int j = 1; j < count; j++)
-                                    g.DrawLine(edge, (first + j) * unit, 20, (first + j) * unit, 40);
-                            }
-                            var tiles = fav.Tiles;
-                            Group(0, 1);
-                            Group(4, 3);
-                            Glass(new RectangleF(8*unit+7,4,4*unit-14,52));using(var divider=new Pen(Color.FromArgb(65,180,200,224),1))for(int t=1;t<5;t++)g.DrawLine(divider,(8+t*.8f)*unit,20,(8+t*.8f)*unit,40);
-                            if (tiles.Length > 0)
-                                strip.Draw(g, tiles, C(0));
-                            for(int j=0;j<13;j++){float cell=j<8?unit:.8f*unit;float center=j<8?(j+.5f)*unit:8*unit+((j==12?0:j-7)+.5f)*cell;
-                                if (drag != 4 && down >= 0 && Slot(down, 0) == j)
-                                    Glass(new RectangleF(center-cell/2+8,4,cell-16, 52), true);
-                                bool off = j == 9 && privacy.Mic == 0 || j == 10 && privacy.Cam == 0 || j == 11 && sound.Muted;
-                                bool unknown = j == 9 && privacy.Mic < 0 || j == 10 && (privacy.Busy != 0 || privacy.Cam < 0);
-                                Color ink = off ? Color.FromArgb(255, 117, 110) : unknown ? Color.Silver : Color.FromArgb(248, 248, 250);
-                                using var b = new SolidBrush(ink);
-                                using var p = new Pen(ink, 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-                                g.TranslateTransform(center, 30);
-                                if (j >= 4)
-                                    g.ScaleTransform(.91f, .91f);
-                                if (j == 0)
-                                {
-                                    for (int i0 = 0; i0 < 4; i0++)
-                                    {
-                                        var tile = new RectangleF(i0 % 2 * 17 - 15, i0 / 2 * 17 - 15, 12, 12);
-                                        if (i0 == 1)
-                                            g.FillRoundedRectangle(b, tile, new SizeF(4, 4));
-                                        else
-                                            g.DrawRoundedRectangle(p, tile, new SizeF(4, 4));
-                                    }
-                                }
-                                else if (j <= 3)
-                                {
-                                    if (tiles.Length == 0 && j == 2)
-                                    {
-                                        using var accent = new SolidBrush(C(0));
-                                        g.DrawString(fav.Note != "" ? fav.Note : UiLanguage.T("+   Aggiungi preferiti", "+   Add favorites"), font, accent, 0, 0, fmt);
-                                    }
-                                }
-                                else if (j == 4 || j == 6)
-                                {
-                                    int d = j == 4 ? -1 : 1;
-                                    for (int shift = -1; shift <= 1; shift += 2)
-                                        g.FillPolygon(b, new PointF[] { new(shift * 10 - d * 9, -13), new(shift * 10 + d * 10, 0), new(shift * 10 - d * 9, 13) });
-                                }
-                                else if (j == 5)
-                                {
-                                    if (track.Playing)
-                                    {
-                                        g.FillRoundedRectangle(b, new RectangleF(-12, -15, 8, 30), new SizeF(2, 2));
-                                        g.FillRoundedRectangle(b, new RectangleF(4, -15, 8, 30), new SizeF(2, 2));
-                                    }
-                                    else
-                                        g.FillPolygon(b, new PointF[] { new(-10, -16), new(15, 0), new(-10, 16) });
-                                }
-                                else if(j==12)DisplayLight.DrawSun(g,p);
- else if(j==7 && tools.Badge(tick) is string badge)
-                                    g.DrawString("‹  "+badge,font,b,0,0,fmt);
-                                else if(j==7)
-                                {
-                                    p.Width = 3.4f;
-                                    g.DrawLines(p, new PointF[] { new(6, -13), new(-7, 0), new(6, 13) });
-                                }
-                                else if (j == 8 && desktop)
-                                    g.DrawString("Fn", font, b, 0, 0, fmt);
-                                else if (j == 8)
-                                {
-                                    g.DrawRoundedRectangle(p, new RectangleF(-20, -2, 40, 17), new SizeF(3, 3));
-                                    for (int a = -2; a <= 2; a++)
-                                    {
-                                        g.DrawLine(p, a * 7 - 1, 4, a * 7 + 1, 4);
-                                        g.DrawLine(p, a * 6, -8, a * 9, -15 + Math.Abs(a));
-                                    }
-                                    g.DrawLine(p, -9, 10, 9, 10);
-                                }
-                                else if (j == 9)
-                                {
-                                    g.DrawRoundedRectangle(p, new RectangleF(-5.5f, -16, 11, 21), new SizeF(5.5f, 5.5f));
-                                    g.DrawArc(p, -12, -12, 24, 23, 0, 180);
-                                    g.DrawLine(p, 0, 11, 0, 16);
-                                    g.DrawLine(p, -6, 16, 6, 16);
-                                }
-                                else if (j == 10)
-                                {
-                                    g.DrawRoundedRectangle(p, new RectangleF(-18, -11, 25, 22), new SizeF(6, 6));
-                                    g.DrawPolygon(p, new PointF[] { new(10, -6), new(20, -12), new(20, 12), new(10, 6) });
-                                }
-                                else
-                                {
-                                    g.FillPolygon(b, new PointF[] { new(-19, -6), new(-12, -6), new(-3, -14), new(-3, 14), new(-12, 6), new(-19, 6) });
-                                    if (!off)
-                                        for (int a = 0; a < 3; a++)
-                                            if (sound.Level >= a * .33)
-                                                g.DrawArc(p, -8 - a * 6, -7 - a * 6, 14 + a * 12, 14 + a * 12, -51, 102);
-                                }
-                                if (off)
-                                {
-                                    using var cut = new Pen(Color.FromArgb(43, 43, 45), 8);
-                                    g.DrawLine(cut, -18, -18, 18, 18);
-                                    g.DrawLine(p, -18, -18, 18, 18);
-                                }
-                                if (unknown)
-                                    g.DrawString("?", font, b, 39, 0, fmt);
-                                g.ResetTransform();
-                            }
+                            podsShown=podsOnHome;
+                            HomeBar.Draw(g,w,C(0),strip,fav.Tiles,fav.Note,drag==4 || swipe.Moved || down<0 ? -1 : Slot(down,0),
+                                tools.Badge(tick),desktop,privacy.Mic,privacy.Cam,privacy.Busy!=0,sound.Muted,sound.Level,
+                                track.Playing,podsShown);
                         }
                         else
                             if (page == 6)
@@ -861,7 +820,7 @@ class HaloDeck
                                 for (int j = 0; j < tiles.Length; j++)
                                 {
                                     Key(j + 1, 1, "", 1);
-                                    g.DrawImageUnscaled(tiles[j].Image, (int)((j + 1.5) * w / 12) - 24, 5);
+                                    g.DrawImage(tiles[j].Image,new Rectangle((int)((j+1.5)*w/12)-26,4,52,52));
                                 }
                                 if (tiles.Length == 0)
                                     Key(1, 9, UiLanguage.T("Scegli le app da mostrare sulla Touch Bar", "Choose apps for your Touch Bar"), 2);
@@ -887,10 +846,11 @@ class HaloDeck
                                 else
                                 {
                                     int start = w / 12;
-                                    for (int x = start + 12; x < w / 2 - 8; x += 10)
+                                    DeckFrame.Draw(g,start+4,w/2-start-8,DeckFrame.Slate);
+                                    for (int x = start + 19; x < w / 2 - 18; x += 10)
                                     {
                                         double z = (double)(x - start) / (w / 2 - start);
-                                        float amp = (float)(3 + 22 * Math.Abs(Math.Sin(z * 11 + frame * .09) * Math.Cos(z * 25 - frame * .05)));
+                                        float amp = (float)(3 + 20 * Math.Abs(Math.Sin(z * 11 + frame * .09) * Math.Cos(z * 25 - frame * .05)));
                                         using var pen = new Pen(C(Math.Min(2, (int)(z * 3))), 5);
                                         g.DrawLine(pen, x, 29 - amp, x, 29 + amp);
                                     }
@@ -902,7 +862,8 @@ class HaloDeck
                                 Key(10, 1, sound.Muted ? UiLanguage.T("Muto", "Mute") : "Vol  " + volume, 0);
                                 Key(11, 1, UiLanguage.T("TEMA", "THEME"), 0);
                             }
-                    using var line = new LinearGradientBrush(new Point(0, 0), new Point(w, 0), C(0), C(2));
+                    if(down>=0 && reorder.Active && page is 0 or 6)reorder.Draw(g,visible,C(0));
+                    else if(down>=0 && drag==0 && !fn.Active)swipe.Draw(g,page,back,font,fmt,C(0));
                 }
                 badgeShown=tools.Badge(tick)!=null;
                 if (wideFrame != null) layout.Compose(wideFrame, content);
@@ -984,13 +945,13 @@ class HaloDeck
                     nextStatus=tick+1200;
                     bool newlyConnected = link?.Status == "";
                     var state = $"Live {frameWidth}x{h} frame={frame} touches={touches} page={page} screen={display.Level} light={light.Level} favorites={fav.Tiles.Length} offset={strip.Target} audio={sound.Level >= 0} media={player.Available} active={track.Source != null} seek={track.Seek} art={player.Art != null}";
-                    state+=$" sent={sent}";
+                    state+=$" sent={sent} music={track.Music} playing={track.Playing} pods={Earbuds.Route.Pods}";
                     link?.Online(state);
                     if (newlyConnected || tick>=nextLog || lastFavorites != fav.Tiles.Length || page!=lastPage) { Log(state); nextLog=tick+6500; }
                     lastPage=page;
                     lastFavorites = fav.Tiles.Length;
                 }
-                Thread.Sleep(drag == 0 && strip.Target == strip.Offset && !tools.Touching ? 28 : 12);
+                Thread.Sleep(down<0 && drag == 0 && strip.Target == strip.Offset && !tools.Touching ? 28 : 12);
             }
             Log("Stopped");
             return 0;
