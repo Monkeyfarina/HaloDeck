@@ -1,6 +1,6 @@
 # FarinaBook 0.10.0 · Windows 11 x64
 
-[Compatibility matrix / Tabella dei modelli](WINDOWS-COMPATIBILITY.md) · [Report a result / Segnala un risultato](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md)
+[Compatibility matrix / Tabella dei modelli](WINDOWS-COMPATIBILITY.md) · [Report a result / Segnala un risultato](https://github.com/Monkeyfarina/Farinabook-hub/issues/new?template=compatibility.md)
 
 ## Scope / Ambito
 

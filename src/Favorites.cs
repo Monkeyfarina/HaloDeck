@@ -225,9 +225,9 @@ sealed class Favorites
             Note=UiLanguage.T("Ordine non salvato","Order not saved");return false;
         }finally{Interlocked.Exchange(ref opened,0);}
     }
-    public void Tap(int slot)
+    public void Tap(int slot,Tile[] tiles)
     {
-        var tiles = Tiles;
+        if(tiles!=Tiles || Volatile.Read(ref opened)!=0)return;
         if (slot >= 1 && slot <= tiles.Length)
         {
             var app = tiles[slot - 1].App;
@@ -267,7 +267,7 @@ sealed class Favorites
     }
     public void SelectApps(bool test = false)
     {
-        using var form = new Form { Text = UiLanguage.T("HaloDeck  •  App preferite", "HaloDeck  •  Favorite apps"), StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(540, 600), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, Font = new Font("Segoe UI", 11), AutoScaleMode = AutoScaleMode.Dpi };
+        using var form = new Form { Text = UiLanguage.T("Farina Hub  •  App preferite", "Farina Hub  •  Favorite apps"), StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(540, 600), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, Font = new Font("Segoe UI", 11), AutoScaleMode = AutoScaleMode.Dpi };
         var search = new TextBox { PlaceholderText = UiLanguage.T("Cerca tra le app di Windows", "Search Windows apps"), Bounds = new Rectangle(18, 18, 504, 34) };
         var list = new ListBox { Bounds = new Rectangle(18, 64, 504, 450), DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 43, IntegralHeight = false };
         var label = new Label { Bounds = new Rectangle(18, 520, 510, 30) };

@@ -171,9 +171,82 @@ partial class FarinaBook
             require(DeskTools.Position(0,width,4,8)==0 && DeskTools.Position(width,width,4,8)==1 &&
                 Math.Abs(DeskTools.Position(width/2,width,4,8)-.5)<.001,"reader slider limits");
         }
+        CheckOutputAndAssistant(require);
         require(DeskTools.PageAt(.5f,1)==1 && DeskTools.PageAt(0,100)==1 && DeskTools.PageAt(1,100)==100,"reader page mapping");
     }
 
+    static void CheckOutputAndAssistant(Action<bool,string> require)
+    {
+        const TouchEventType down=TouchEventType.TouchDown,up=TouchEventType.TouchUp,move=TouchEventType.TouchMove;
+        const int mix=DeskTools.Mixer,assistant=DeskTools.Office;
+        const string cls="Chrome_WidgetWin_1",package=WorkContext.AssistantFamily;
+        require(WorkContext.Classify("ChatGPT",cls,"",package)==DeskKind.Assistant &&
+            WorkContext.Classify("Codex",cls,"",package)==DeskKind.Assistant,"official desktop app");
+        require(WorkContext.Classify("ChatGPT",cls)==DeskKind.None &&
+            WorkContext.Classify("codex","ConsoleWindowClass","",package)==DeskKind.None &&
+            WorkContext.Classify("chrome",cls,"ChatGPT")==DeskKind.None &&
+            WorkContext.Classify("ChatGPT",cls,"",package+".other")==DeskKind.None,
+            "unrelated app or browser must not receive shortcuts");
+        var chat=AssistantKeys.For(false);
+        var code=AssistantKeys.For(true);
+        require(chat.Length==7 && code.Length==7 && chat[3] is {Modifier:17,Extra:16,Key:77} &&
+            code[0] is {Modifier:18,Key:51} && code[3] is {Modifier:17,Extra:16,Key:71},"documented Windows bindings");
+        require(chat.Concat(code).All(k=>k.Modifier!=0 && k.Key is not (13 or 27 or 46)) &&
+            !new WorkContext(DeskKind.Assistant,0).Send(0,true),"no submit or inactive delivery");
+        require(Enumerable.Range(0,2008).All(x=>DeskTools.MixerCell(x) is >=0 and <=8 &&
+            DeskTools.AssistantCell(x) is >=0 and <=10) && DeskTools.AssistantCell(2008)==-1 &&
+            DeskTools.MixerCell(-1)==-1,"panel bounds");
+        foreach(var k in new[]{2,6}){
+            require(DeskTools.MixerLevel(k,0)==0 && DeskTools.MixerLevel(k,2007)==1,"mixer clamps");
+            int first=Enumerable.Range(0,2008).First(x=>DeskTools.MixerCell(x)==k);
+            int last=Enumerable.Range(0,2008).Last(x=>DeskTools.MixerCell(x)==k);
+            require(!DeskTools.MixerRailStart(k,last-45) && DeskTools.MixerRailStart(k,first+30),"avoid volume spike on percent");
+        }
+        var channelA=new DeskMixer.Channel("one","Demo",.25f,false);
+        var channelB=new DeskMixer.Channel("two","Music",.75f,true);
+        var sessions=new DeskMixer{Channels=[channelA,channelB]};
+        var panel=new DeskTools(new WorkContext(DeskKind.Assistant,0),sessions);
+        using var audio=new Sound();
+        int Touch(int page,int x,TouchEventType type,long time=100)=>panel.Touch(page,type,x,2008,time,audio);
+        int Tap(int page,int x){
+            Touch(page,x,down);
+            return Touch(page,x,up,200);
+        }
+        var previous=Earbuds.Route;
+        var call=Meeting.Current;
+        try{
+            Earbuds.Route=new OutputInfo("Speakers",false,false,39,false,2,48000){Endpoint="test-a"};
+            require(Tap(mix,54)==0 && Tap(mix,1960)==DeskTools.Hub && Tap(mix,970)==MusicDeck.Now,"mixer navigation");
+            require(Tap(mix,1850)==mix && sessions.Index==1 && Tap(mix,1080)==mix && sessions.Index==0,"next and previous channel");
+            Touch(mix,970,down);
+            Earbuds.Route=Earbuds.Route with{Pods=true,Endpoint="test-b"};
+            require(Touch(mix,970,up)==mix && Tap(mix,970)==MusicDeck.Ears,"output icon keeps original target");
+            Touch(mix,845,down);
+            require(!panel.Touching,"percentage is not a switch");
+            Touch(mix,460,down);
+            require(panel.Touching,"system slider starts");
+            Touch(mix,1490,move,130);
+            require(!panel.Touching && Touch(mix,1490,up,140)==mix && sessions.Selected==channelA,
+                "rails are isolated");
+            Touch(mix,1500,down);
+            sessions.Move(1);
+            require(Touch(mix,1630,up)==mix && !panel.Touching && sessions.Selected==channelB,
+                "do not target a replacement session");
+            Touch(mix,1840,down);
+            Meeting.Current=CallState.Sample;
+            require(Touch(mix,1840,up)==mix && sessions.Selected==channelB && !panel.Touching,"meeting cancels mixer gesture");
+            require(Tap(assistant,1930)==assistant,"block commands while meeting starts");
+            Meeting.Current=null;
+            require(Tap(assistant,400)==assistant && Tap(assistant,1950)==mix && Tap(assistant,50)==0,"assistant tabs and mixer");
+            Touch(assistant,740,down);
+            Touch(assistant,900,move,180);
+            require(Touch(assistant,932,up,220)==assistant,"swipe from code back to chat");
+            Touch(assistant,740,down);
+            Touch(assistant,900,move,180);
+            require(Touch(assistant,945,up,220)==0,"swipe from chat back home");
+            require(Touch(assistant,300,up)==assistant && !panel.Touching,"ignore orphan release");
+        }finally{Earbuds.Route=previous;Meeting.Current=call;}
+    }
     static void CheckMusic(Action<bool,string> require)
     {
         HomeBar.Check();
@@ -218,6 +291,13 @@ partial class FarinaBook
             require(order.Offset==2 && order.Target==5,"auto scroll over last favorite");
             order.Move(w/2,1550);
             require(order.Source==order.Target,"leave strip to cancel");
+            order.Begin(0,w/10,0,6,tiles);
+            order.Tick(550);
+            order.Move(w/2,640);
+            order.Move(w/3-14,1420);
+            require(order.Offset==0 && order.Target==3,"leaving the strip cannot arm edge scroll");
+            order.Tick(1841);
+            require(order.Offset==1 && order.Target==4,"continuous edge dwell required");
             order.Begin(6,w*11/24,0,6,tiles);
             order.Tick(700);
             require(order.Move(w/8,900) && order.Source==4 && order.Target==0 && order.IndexAt(1)==0,"reorder on full page");
@@ -335,6 +415,9 @@ partial class FarinaBook
         require(Enumerable.Range(1764,244).All(x=>MusicDeck.Hit(x,18)==8),"one output key across both former cells");
         Hit(1800,TouchEventType.TouchDown);
         require(Hit(1800,TouchEventType.TouchUp)==4,"music speaker opens volume");
+        Hit(1810,TouchEventType.TouchDown);
+        Earbuds.Route=Earbuds.Route with{Endpoint="different-speaker"};
+        require(Hit(1810,TouchEventType.TouchUp)==18,"ignore speaker change during tap");
         Hit(1980,TouchEventType.TouchDown);
         Earbuds.Route=new OutputInfo("AirPods",true,false,50,false,2,48000){Endpoint="test-pods"};
         require(Hit(1980,TouchEventType.TouchUp)==18,"ignore output change during tap");
@@ -387,6 +470,7 @@ partial class FarinaBook
             Directory.SetCurrentDirectory(test.FullName);
             CheckPanels(Require);
             CheckTools(Require);
+            FeatureCenter.CheckModules(Require);
             CheckMusic(Require);
             Require(Swipe.Tests(), "gestures");
             FnOverlay.Check();

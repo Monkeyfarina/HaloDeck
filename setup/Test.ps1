@@ -28,13 +28,22 @@ foreach ($lang in 'en','it') {
     foreach ($path in 'Source\TouchBarProfile.cs','Source\BarLayout.cs','WINDOWS-COMPATIBILITY.md') {
         if (!(Test-Path -LiteralPath "$dir\$path")) { throw "Missing $path" }
     }
+    foreach ($path in 'HUB.md','Source\FeatureStrip.cs','Source\Features.cs','Source\suite\Center.cs','Source\suite\CenterTests.cs') {
+        if (!(Test-Path -LiteralPath "$dir\$path")) { throw "Missing $path" }
+    }
+    Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview --center --light'
+    Invoke-SuiteTest "$dir\FarinaBook.exe" '--preview --center --dark'
+    foreach ($panel in 'day-All','night-All','day-Studio') {
+        if ((Get-Item "$dir\$panel.png").Length -lt 4096) {throw "Missing panel $panel"}
+    }
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--test-swipe'
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--self-test'
     Invoke-SuiteTest "$dir\FarinaBook.exe" '--test-desktop'
     $diagnostic = & "$dir\FarinaBook.exe" --compatibility | Out-String | ConvertFrom-Json
-    if ($diagnostic.version -ne "0.12.0" -or $diagnostic.physicalTest -ne "Not run") { throw 'Diagnostic failed' }
+    if ($diagnostic.version -ne "0.13.0" -or $diagnostic.physicalTest -ne "Not run") { throw 'Diagnostic failed' }
     Invoke-SuiteTest "$dir\HaloDeck.exe" '--test-reader'
     Invoke-SuiteTest "$dir\HaloDeck.exe" '--tools-preview'
+    Assert-PanelImage "$dir\tool-20.png" 2008
     foreach($page in 11..17){ Assert-PanelImage "$dir\tool-$page.png" 2008 }
     Invoke-SuiteTest "$dir\HaloDeck.exe" '--music-preview'
     foreach($page in 12,13,14,15,11){Invoke-SuiteTest "$dir\FarinaBook.exe" "--preview $page"}

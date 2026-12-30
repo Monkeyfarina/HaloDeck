@@ -46,8 +46,8 @@ internal sealed class MusicDeck
     internal bool Touching=>cell>=0 || pods.Touching;
     MenuSwipe menuSwipe;
     int cell=-1,pageDown;
-    bool podsDown;
-    static bool PodsActive=>HomeBar.UsePods(Earbuds.Route,MusicServices.InCall);
+    OutputInfo? displayed;
+    OutputInfo outputDown=OutputInfo.Empty;
     long began;
     float preview;
     Track seen=Track.Empty;
@@ -73,7 +73,7 @@ internal sealed class MusicDeck
         int key=Hit(x,page);
         if(type==TouchEventType.TouchDown){
             menuSwipe.Begin(x);
-            podsDown=PodsActive;
+            outputDown=displayed??Earbuds.Route;
             cell=key;pageDown=page;began=now;seen=track;
         }
         if(cell<0 || key<0 || page!=pageDown || MusicServices.InCall || now-began>8000 ||
@@ -95,9 +95,10 @@ internal sealed class MusicDeck
             }
             if(cell==5 && track.Seek && player.Rejected<=now)_=player.SeekTo(track,track.Start+preview*(track.End-track.Start));
             if(cell==8){
-                if(podsDown!=PodsActive)return Now;
-                if(!podsDown)return 4;
-                OpenPods();sound.Refresh();return Ears;
+                var output=Earbuds.Route;
+                if(!outputDown.SameDestination(output))return Now;
+                // Only the live renderer can start a proximity scan, after the transition.
+                return HomeBar.UsePods(output,MusicServices.InCall)?Ears:4;
             }
             if(commands[cell]!=0)player.Send(seen,commands[cell]);
             return Now;
@@ -161,7 +162,8 @@ internal sealed class MusicDeck
         Button(6,"\uE8B1",track.Shuffle);
         Button(7,track.Repeat==RepeatMode.Track?"\uE8ED":"\uE8EE",track.Repeat!=RepeatMode.None);
         // The entire last key opens the active output's volume control.
-        bool buds=PodsActive;
+        displayed=Earbuds.Route;
+        bool buds=HomeBar.UsePods(displayed,MusicServices.InCall);
         var tone=sound.Muted?Color.FromArgb(255,111,104):buds?accent:ink;
         if(buds){
             var saved=g.Save();

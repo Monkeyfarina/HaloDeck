@@ -6,9 +6,9 @@ Use Windows x64 with PowerShell 7, .NET SDK 10.0.405 and NSIS 3.13. The compiler
 ./setup/Build.ps1 -Out "$PWD/bin/release" -Compiler "$env:NSISDIR\makensis.exe"
 ```
 
-The build produces FarinaBook-Setup.exe and its SHA-256 file. The package includes FarinaBook, the desktop build and the optional Fn setup tool, compiled with the Windows .NET Framework 4.x x64 C# compiler. FnSetup.exe --check verifies its embedded helper without elevation. The regular user installation writes to %LOCALAPPDATA%\Programs\FarinaBook and adds four Start shortcuts. The optional sign-in component creates a per-user Startup shortcut. Setup requires no elevation and changes no drivers or firewall settings.
+The build produces FarinaBook-Setup.exe and its SHA-256 file. The package includes FarinaBook, the desktop build and the optional Fn setup tool, compiled with the Windows .NET Framework 4.x x64 C# compiler. FnSetup.exe --check verifies its embedded helper without elevation. The regular user installation writes to %LOCALAPPDATA%\Programs\FarinaBook and adds four Start shortcuts. The Farina Hub Desktop shortcut starts FarinaBook with the integrated simulator and shares settings with the panel. The optional sign-in component creates a per-user Startup shortcut. Setup requires no elevation and changes no drivers or firewall settings.
 
-The 0.12.0 beta includes the unpacked [Meeting Mode extension](../docs/MEETINGS.md). The regular installer registers the current user's native host for Brave, Edge and Chrome. Each browser profile loads the extension separately. Isolated setup skips registration.
+The 0.13.0 beta includes the unpacked [Meeting Mode extension](../docs/MEETINGS.md). The regular installer registers the current user's native host for Brave, Edge and Chrome. Each browser profile loads the extension separately. Isolated setup skips registration.
 
 Run the meeting tests from the repository root with Node.js 24 and the .NET SDK.
 

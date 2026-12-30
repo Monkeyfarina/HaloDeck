@@ -51,6 +51,19 @@ internal sealed partial class DeskTools
         }
         string Percent(float level)=>level<0?"—":Math.Round(level*100)+"%";
         string charge=(mains?T("Rete","AC"):T("Batteria","Battery"))+"   "+(battery<0?"—":battery+"%");
+        if(page==Library){var state=g.Save();g.ScaleTransform(width/2008f,1);DrawLibrary(g,now);g.Restore(state);return;}
+        if(page==Office && active.Kind==DeskKind.Assistant){
+            var state=g.Save();
+            g.ScaleTransform(width/2008f,1);
+            DrawAssistant(g,now);
+            g.Restore(state);return;
+        }
+        if(page==Mixer){
+            var state=g.Save();
+            g.ScaleTransform(width/2008f,1);
+            DrawMixer(g,sound,muted);
+            g.Restore(state);return;
+        }
         Key(0,1,"Home",ice,"\uE72B",0x152536);
         Key(11,1,page==Hub?T("Menù","Menu"):T("Strumenti","Tools"),ice,"",0x152536);
         switch(page){
@@ -58,7 +71,8 @@ internal sealed partial class DeskTools
                 Key(1,2,T("Apri PDF","Open PDF"),coral,"\uEA90",0x351D23);
                 Key(3,2,"Mixer",mint,"\uE9E9",0x112E2C);
                 Key(5,2,"Focus   "+(Badge(now)??"25:00"),lilac,"\uE916",0x29233E);
-                Key(7,2,T("Gioco","Gaming"),gold,"\uE7FC",0x32281C);
+                if(!Features.On(Mod.Game))Key(7,2,T("Funzioni","Features"),ice,"\uE950",0x152536);
+                else Key(7,2,T("Gioco","Gaming"),gold,"\uE7FC",0x32281C);
                 Key(9,2,T("Prima della call","Before the call"),ice,"\uE714",0x132A3C);
                 break;
             case Focus:
@@ -74,14 +88,14 @@ internal sealed partial class DeskTools
             case Office:
                 var keys=WorkContext.KeysFor(active.Kind);
                 int brand=active.Kind switch{DeskKind.Excel=>0x12392F,DeskKind.Word=>0x15365B,_=>0x482522};
-                string product=active.Kind switch{DeskKind.Slides=>"PPT",DeskKind.Present=>"LIVE",DeskKind.Pdf=>"PDF",_=>active.Kind.ToString()};
-                Key(0,1,product,white,"\uE72B",brand);
+                string product=active.Kind switch{DeskKind.Slides=>"PPT",DeskKind.Present=>"LIVE",DeskKind.Pdf=>"PDF",DeskKind.Browser=>"Web",_=>active.Kind.ToString()};
+                Key(0,1,product,white,"\uE72B",brand,active.Kind==DeskKind.Discord);
                 for(int j=0;j<keys.Length;j++)Key(1+j*2,2,keys[j].Caption,j<2?ice:white,"",j<2?0x162B40:0x1C2129);
                 if(noticeUntil>now)Key(5,2,notice,gold);
                 break;
             case Game:
                 Key(1,2,FocusTimer.Clock(Math.Max(0,now-gameAt)),gold,"\uE7FC",0x32281C);
-                Key(3,2,charge,battery is >=0 and <20?coral:mint,"\uE83F",0x112E2C);
+                Key(3,2,(battery<0?"—":battery+"%")+"   ·   "+Diagnostics.cpu,battery is >=0 and <20?coral:mint,mains?"\uE945":"\uE83F",0x112E2C,true);
                 Slider(sound,mint);
                 Key(9,2,"Mixer   "+(muted?T("Muto","Mute"):Percent(sound)),ice,"\uE767",0x152536);
                 break;
@@ -100,16 +114,6 @@ internal sealed partial class DeskTools
                 Key(9,1,T("Segna","Mark"),gold,book?.Mark==book?.Page?"\uE735":"\uE734",0x32281C);
                 Key(10,1,book?.Mark>0?T("Vai a ","Go to ")+book.Mark:"—",gold);
                 break;
-            case Mixer:
-                var item=mixer.Selected;
-                Key(1,1,mixer.Channels.Length==0?"—":$"{mixer.Index+1}/{mixer.Channels.Length}",ice,"\uE76B");
-                Key(2,2,item?.Name??T("Nessun audio","No audio"),item?.Muted==true?coral:mint,item?.Muted==true?"\uE74F":"\uE767",0x112E2C);
-                Key(4,1,T("Altra","Next"),ice,"\uE76C");
-                Slider(item?.Level??-1,mint);
-                DeckFrame.Draw(g,9*unit+4,unit-8,DeckFrame.Slate);
-                Text(Percent(item==null?-1:slide>=0?slide:item.Level),9*unit,unit,mint,font);
-                Key(10,1,muted?T("Muto","Mute"):Percent(sound),muted?coral:ice,muted?"\uE74F":"\uE767",0x152536);
-                break;
             case BeforeCall:
                 Key(1,2,mic<0?"Mic  —":mic==1?T("Mic  attivo","Mic  on"):T("Mic  muto","Mic  mute"),mic==1?mint:gold,"\uE720");
                 Key(3,2,camera<0?"Cam  —":camera==1?T("Cam  disponibile","Cam  available"):T("Cam  disattivata","Cam  disabled"),camera==1?ice:gold,"\uE714");
@@ -124,10 +128,43 @@ internal sealed partial class DeskTools
         var tools=new DeskTools{battery=83,gameAt=0,book=new(1,18,42,9,false),active=new(DeskKind.Excel,1)};
         tools.timer.Set(25,0,true);
         tools.mixer.Channels=[new("demo","Brave",.57f,false),new("demo2","Webex",.85f,false)];
+        Diagnostics.LoadCpu(34);
         for(int page=Hub;page<=BeforeCall;page++){
             using var image=new Bitmap(2008,60);
             using(var g=Graphics.FromImage(image))tools.Draw(g,2008,page,218000,.46f,false,0,1);
             image.Save($"tool-{page}.png",ImageFormat.Png);
         }
+        tools.Section(null);tools.RefreshLibrary(218000);
+        using(var library=new Bitmap(2008,60)){
+            using(var g=Graphics.FromImage(library))tools.Draw(g,2008,Library,218000,.46f,false,0,1);
+            library.Save("tool-20.png",ImageFormat.Png);
+        }
+        foreach(var mode in new[]{DeskKind.Browser,DeskKind.Discord}){
+            tools.active=new(mode,1);
+            using var image=new Bitmap(2008,60);
+            using(var g=Graphics.FromImage(image))tools.Draw(g,2008,Office,218000,.46f,false,0,1);
+            image.Save($"tool-{mode}.png",ImageFormat.Png);
+        }
+        foreach(var mod in new[]{Mod.Windows,Mod.AI,Mod.Desktops,Mod.Output}){
+            tools.Section(mod);tools.RefreshLibrary(218000);
+            using var image=new Bitmap(2008,60);
+            using(var g=Graphics.FromImage(image))tools.Draw(g,2008,Library,long.MaxValue,.46f,false,0,1);
+            image.Save($"tool-{mod}.png",ImageFormat.Png);
+        }
+        tools.active=new(DeskKind.Assistant,1);
+        using var sample=new Bitmap(2008,60);
+        using var draw=Graphics.FromImage(sample);
+        foreach(bool code in new[]{false,true}){
+            tools.codeTools=code;
+            tools.Draw(draw,2008,Office,218000,.46f,false,0,1);
+            sample.Save(code?"tool-codex.png":"tool-chatgpt.png",ImageFormat.Png);
+        }
+        draw.Clear(Color.Black);
+        tools.DrawMixer(draw,.46f,false,new OutputInfo("AirPods Pro",true,false,46,false,2,48000){Endpoint="demo"});
+        sample.Save("tool-mixer-pods.png",ImageFormat.Png);
+        draw.Clear(Color.Black);
+        tools.mixer.Channels=[];
+        tools.DrawMixer(draw,.46f,true,OutputInfo.Empty);
+        sample.Save("tool-mixer-idle.png",ImageFormat.Png);
     }
 }

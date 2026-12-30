@@ -43,14 +43,14 @@ partial class FarinaBook : Window
     {
         get
         {
-            return dark ? "CFCFCF" : "545454";
+            return dark ? "BBC6D7" : "515E75";
         }
     }
     string card
     {
         get
         {
-            return dark ? "383838" : "FFFFFF";
+            return dark ? "272E39" : "FFFFFF";
         }
     }
     string accent
@@ -64,7 +64,7 @@ partial class FarinaBook : Window
     {
         get
         {
-            return dark ? "494949" : "D6D6D6";
+            return dark ? "37404F" : "DCE2ED";
         }
     }
     Canvas root;
@@ -79,7 +79,7 @@ partial class FarinaBook : Window
     {
         get
         {
-            return new[] { T("Panoramica", "Overview"), "HaloDeck", "Trackpad", T("Schermo", "Display"), T("Audio", "Sound"), T("Rete", "Network"), T("Energia", "Power"), T("Preferenze", "Preferences"), T("Mixer applicazioni", "App mixer"), T("Luce tastiera", "Keyboard backlight"), T("Riunione", "Meeting"), T("Strumenti", "Tools"), T("Musica","Music"), T("AirPods e uscita","AirPods & output"), T("Servizi musicali","Music services"), T("Ascolto AirPods","AirPods listening") };
+            return new[] { T("Panoramica", "Overview"), "Farina Hub", "Trackpad", T("Schermo", "Display"), T("Audio", "Sound"), T("Rete", "Network"), T("Energia", "Power"), T("Preferenze", "Preferences"), T("Mixer applicazioni", "App mixer"), T("Luce tastiera", "Keyboard backlight"), T("Riunione", "Meeting"), T("Strumenti", "Tools"), T("Musica","Music"), T("AirPods e uscita","AirPods & output"), T("Servizi musicali","Music services"), T("Ascolto AirPods","AirPods listening") };
         }
     }
     string[] glyph = { "\uE80F", "\uE765", "\uEFA5", "\uE7F4", "\uE767", "\uE701", "\uE83F", "\uE713" };
@@ -169,11 +169,13 @@ partial class FarinaBook : Window
     void Favorites() => HaloEngine.Edit();
     string Battery()
     {
+        if(testing)return "83%";
         var b = F.SystemInformation.PowerStatus;
         return b.BatteryLifePercent <= 1 && b.BatteryLifePercent >= 0 ? Math.Round(100 * b.BatteryLifePercent) + "%" : "—";
     }
     string Power()
     {
+        if(testing)return T("A batteria","On battery");
         return F.SystemInformation.PowerStatus.PowerLineStatus == F.PowerLineStatus.Online ? T("Alimentatore", "Plugged in") : T("A batteria", "On battery");
     }
     static bool WindowsDark() => Convert.ToInt32(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 1)) == 0;
@@ -190,8 +192,8 @@ partial class FarinaBook : Window
     void Draw()
     {
         root.Children.Clear();
-        Width = root.Width = page == 0 ? 190 : 356;
-        var panel = Box(root, 0, 0, root.Width, root.Height, 9, C(dark ? "2C2C2C" : "F3F3F3"), true);
+        Width = root.Width = page == 0 ? 216 : 356;
+        var panel = Box(root, 0, 0, root.Width, root.Height, 12, C(dark ? "1B2029" : "F3F6FB"), true);
         if (page == 0)
             Side();
         else
@@ -291,47 +293,54 @@ partial class FarinaBook : Window
     }
     void Side()
     {
-        Text(root, "FarinaBook", 16, 13, 14, ink, true);
-        Tool(146, 5, "\uE713", () => Navigate(7), labels[7]);
-        void Entry(int i, string icon, string label, Action action, string state = "")
-        {
-            var b = Box(root, 7, 46 + i * 41 + (i >= 3 ? 9 : 0), 176, 39, 5, Brushes.Transparent);
-            Text(b, icon, 9, 10, 17, ink, false, 0, true);
-            Text(b, label, 38, 10, 13, ink, false, 100);
-            if (state == "")
-                Arrow(b, 152, 13);
-            else
-                Text(b, state, 131, 11, 12, sub, false, 39).TextAlignment = TextAlignment.Center;
-            Hot(b);
-            Click(b, action, label + " " + state);
+        Put(root,HubBrand.Mark(30),14,13);
+        Text(root,HubBrand.Name,53,9,16,ink,true);
+        Text(root,"FarinaBook",54,30,10.5,sub);
+        Tool(171,12,"\uE713",()=>Navigate(7),labels[7]);
+        string primary=dark?"A0CAFF":"2259A7";
+        string mint=dark?"78DFC4":"096E57";
+        string violet=dark?"BEB6FF":"5A48A9";
+        int Y(int i)=>60+i*39+(i>=3?9:0)+(i>=6?9:0)+(i==9?10:0);
+        void Entry(int i,string icon,string label,Action action,string state=""){
+            bool hub=i==9;
+            var fill=hub?C(dark?"293C58":"DEEAFE"):Brushes.Transparent;
+            var item=Box(root,9,Y(i),198,hub?42:38,8,fill);
+            string color=i<3||hub?primary:i<6?mint:violet;
+            Text(item,icon,11,hub?12:10,17,color,false,0,true);
+            Text(item,label,40,hub?11:9,13.5,hub?primary:ink,hub,119);
+            if(state=="")Text(item,"\uE76C",172,hub?14:12,12,sub,false,0,true);
+            else Text(item,state,152,10,12,state=="On"?mint:sub,true,37).TextAlignment=TextAlignment.Center;
+            Hot(item);
+            Click(item,action,label+" "+state);
         }
-        Entry(0, glyph[1], "HaloDeck", () => Navigate(1));
-        Entry(1, glyph[2], "Trackpad", () => Navigate(2));
-        Entry(2, "\uE706", T("Luce tastiera", "Key lighting"), () => Navigate(9));
-        Box(root, 15, 172, 160, 1, 0, C(line));
-        Entry(3, micMute ? "\uEC54" : "\uE720", T("Microfono", "Microphone"), () => { if (micro >= 0) Sound(true, -1); else Navigate(4); }, micro < 0 ? "" : micMute ? "Off" : "On");
-        Entry(4, "\uE722", T("Webcam", "Camera"), () => { if (privacy.Cam >= 0) Camera(); else Navigate(4); }, privacy.Cam < 0 ? "" : privacy.Cam == 1 ? "On" : "Off");
-        Entry(5, glyph[6], labels[6], () => Navigate(6));
-        drawnCall = Meeting.Current;
-        Entry(6, "\uE714", labels[10], () => Navigate(10));
-        Entry(7, "\uE74C", labels[11], () => Navigate(11));
+        Entry(0,glyph[1],"Touch Bar",()=>Navigate(1));
+        Entry(1,glyph[2],"Trackpad",()=>Navigate(2));
+        Entry(2,"\uE706",T("Luce tastiera","Key lighting"),()=>Navigate(9));
+        Box(root,20,Y(3)-5,176,1,0,C(line));
+        Entry(3,micMute?"\uEC54":"\uE720",T("Microfono","Microphone"),()=>{if(micro>=0)Sound(true,-1);else Navigate(4);},micro<0?"—":micMute?"Off":"On");
+        Entry(4,"\uE722",T("Webcam","Camera"),()=>{if(privacy.Cam>=0)Camera();else Navigate(4);},privacy.Cam<0?"—":privacy.Cam==1?"On":"Off");
+        Entry(5,glyph[6],labels[6],()=>Navigate(6));
+        Box(root,20,Y(6)-5,176,1,0,C(line));
+        drawnCall=Meeting.Current;
+        Entry(6,"\uE714",labels[10],()=>Navigate(10));
+        Entry(7,"\uE74C",labels[11],()=>Navigate(11));
         var song=MusicServices.Shared.Current;
         if(!MusicServices.InCall && song.Music){
-            var row=Box(root,7,383,176,40,5,C(card));
-            var art=Box(row,4,4,32,32,4,C(dark?"174230":"E2F8EE"));
+            var row=Box(root,9,Y(8),198,39,7,C(card));
+            var art=Box(row,4,4,31,31,5,C(dark?"174230":"E2F8EE"));
             SetCover(art,song,7,18);
-            Text(row,string.IsNullOrEmpty(song.Name)?labels[12]:song.Name,43,3,12,ink,true,127);
-            Text(row,song.Service+"  ·  "+labels[12],43,20,11,sub,false,126);
+            Text(row,string.IsNullOrEmpty(song.Name)?labels[12]:song.Name,44,2,12,ink,true,145);
+            Text(row,song.Service+"  ·  "+labels[12],44,19,11,sub,false,145);
             Hot(row);Click(row,()=>Navigate(12),labels[12]);
         }else Entry(8,"\uE8D6",labels[12],()=>Navigate(12));
-        ry = 427;
+        Entry(9,"\uECA5",T("Funzioni","Features"),()=>OpenCenter(null));
+        ry=Y(9)+46;
     }
-
     void Hot(Canvas c)
     {
         var b = (B)c.Parent;
         var old = b.Background;
-        b.MouseEnter += (s, e) => { b.Opacity = 1; b.Background = C(dark ? "484848" : "DEDEDE"); };
+        b.MouseEnter += (s, e) => { b.Opacity = 1; b.Background = C(dark ? "323D4F" : "DFE8F7"); };
         b.MouseLeave += (s, e) => b.Background = old;
     }
     void Tool(int x, int y, string icon, Action act, string tip)
@@ -345,7 +354,7 @@ partial class FarinaBook : Window
     int popup;
     void Toggle(string title, bool on, Action act)
     {
-        var r = Box(root, 14, ry, 328, 52, 5, C(card), true);
+        var r = Box(root, 14, ry, 328, 52, 9, C(card), true);
         ry += 60;
         Text(r, title, 13, 16, 13, ink, false, 246);
         var sw = Box(r, 271, 15, 41, 21, 11, C(on ? accent : dark ? "686868" : "BBBBBB"));
@@ -354,7 +363,7 @@ partial class FarinaBook : Window
     }
     void Choices(string title, string[] items, int selected, Action<int> change)
     {
-        var r = Box(root, 14, ry, 328, 52, 5, C(card), true);
+        var r = Box(root, 14, ry, 328, 52, 9, C(card), true);
         ry += 60;
         Text(r, title, 13, 16, 13, ink, false, 184);
         var chip = Box(r, 201, 8, 115, 34, 4, C(dark ? "454545" : "F6F6F6"), true);
@@ -377,7 +386,7 @@ partial class FarinaBook : Window
     }
     void Range(string title, int val, int lo, int hi, Action<int> set, bool continuous = false)
     {
-        var r = Box(root, 14, ry, 328, 74, 5, C(card));
+        var r = Box(root, 14, ry, 328, 74, 9, C(card));
         ry += 82;
         int dest = page == 0 ? (lo == 1 ? 3 : 4) : 0;
         if (dest != 0)
@@ -445,7 +454,7 @@ partial class FarinaBook : Window
     }
     void Row(string title, string value, Action action = null)
     {
-        var r = Box(root, 14, ry, 328, 52, 5, C(card), true);
+        var r = Box(root, 14, ry, 328, 52, 9, C(card), true);
         ry += 60;
         Text(r, title, 13, 16, 13, ink, false, 146);
         Text(r, value, 157, 16, 13, action == null ? sub : accent, false, action == null ? 156 : 136).TextAlignment = TextAlignment.Right;
@@ -458,6 +467,7 @@ partial class FarinaBook : Window
     async void ToggleDesktop(string screen)
     {
         if (preparing) return;
+        if (!Features.On(Mod.Simulator)){OpenCenter(Mod.Simulator);return;}
         if (HaloEngine.DesktopOpen) HaloEngine.CloseDesktop();
         else HaloEngine.OpenDesktop(screen, hardware.Wide);
         Draw();
@@ -501,6 +511,12 @@ partial class FarinaBook : Window
         if (!open && (hardware.CanPrepare || guide))
             Row("Touch Bar · T2", guide ? T("Guida", "Guide") : T("Configura", "Set up"), Prepare);
         else Row("Touch Bar", hardware.Summary(!en));
+        if(testing){
+            Row(T("Schermo","Display"),"1 · 1920 px");
+            Toggle("Farina Hub Desktop",false,()=>{});
+            Row(T("Compatibilità","Compatibility"),T("Diagnosi locale","Local check"),ShowCompatibility);
+            return;
+        }
         var screens = F.Screen.AllScreens;
         int index = Array.FindIndex(screens, s => s.DeviceName == selectedDisplay);
         if (index < 0) index = Array.FindIndex(screens, s => s.Primary);
@@ -514,10 +530,10 @@ partial class FarinaBook : Window
         if (!open && screens.Length > 1)
             Choices(T("Schermo", "Display"), labels, index, i => { selectedDisplay = screens[i].DeviceName; Draw(); });
         else Row(T("Schermo", "Display"), labels[index]);
-        Toggle("HaloDeck Desktop", open, () => ToggleDesktop(screen.DeviceName));
+        Toggle("Farina Hub Desktop", open, () => ToggleDesktop(screen.DeviceName));
         if (open) Row(T("Preferiti", "Favorites"), T("Gestisci app", "Manage apps"), Favorites);
         else if (HaloEngine.DesktopFailed)
-            Row("HaloDeck", T("Avvio non riuscito", "Could not start"));
+            Row("Farina Hub", T("Avvio non riuscito", "Could not start"));
         Row(T("Compatibilità", "Compatibility"), T("Diagnosi locale", "Local check"), ShowCompatibility);
     }
 
@@ -532,18 +548,20 @@ partial class FarinaBook : Window
             case 15: ListeningPanel(); break;
             case 11:
                 Row(T("Lettore PDF","PDF reader"),T("Apri PDF","Open PDF"),DeskReader.Open);
-                Row("Webex",WebexLink.Available ? T("Gestisci link","Manage link") : T("Imposta link","Set link"),WebexLink.Configure);
-                if(WebexLink.Available)Row(T("Invito Webex","Webex invitation"),T("Apri nel browser","Open in browser"),()=>global::Favorites.Sta(WebexLink.Open));
+                Row("Webex",!testing && WebexLink.Available ? T("Gestisci link","Manage link") : T("Imposta link","Set link"),WebexLink.Configure);
+                if(!testing && WebexLink.Available)Row(T("Invito Webex","Webex invitation"),T("Apri nel browser","Open in browser"),()=>global::Favorites.Sta(WebexLink.Open));
+                if(Features.On(Mod.AI) && (testing || AssistantKeys.Installed))
+                    Row("ChatGPT / Codex",T("Apri app","Open app"),AssistantKeys.Open);
                 Toggle(T("Controlli automatici per app","Automatic app controls"),DeskTools.Automatic,()=>{DeskTools.Automatic=!DeskTools.Automatic; Draw();});
                 if(live || HaloEngine.DesktopOpen || testing)
                 {
                     if(Meeting.Current==null && !Meeting.InBackground){
                         Row(T("Strumenti","Tools"),T("Mostra sulla barra","Show on bar"),()=>DeskTools.Request(DeskTools.Hub));
-                        Row(T("Mixer applicazioni","App mixer"),"HaloDeck",()=>DeskTools.Request(DeskTools.Mixer));
-                        Row(T("Timer di studio","Focus timer"),"HaloDeck",()=>DeskTools.Request(DeskTools.Focus));
-                        Row(T("Gioco","Gaming"),"HaloDeck",()=>DeskTools.Request(DeskTools.Game));
-                    } else Row("HaloDeck",T("Riunione attiva","Meeting active"));
-                } else Row("HaloDeck",T("Apri la barra","Open bar"),()=>Navigate(1));
+                        Row(T("Mixer audio","Audio mixer"),"Farina Hub",()=>DeskTools.Request(DeskTools.Mixer));
+                        Row(T("Timer di studio","Focus timer"),"Farina Hub",()=>DeskTools.Request(DeskTools.Focus));
+                        if(Features.On(Mod.Game))Row(T("Gioco","Gaming"),"Farina Hub",()=>DeskTools.Request(DeskTools.Game));
+                    } else Row("Farina Hub",T("Riunione attiva","Meeting active"));
+                } else Row("Farina Hub",T("Apri la barra","Open bar"),()=>Navigate(1));
                 break;
             case 10:
                 MeetingPanel();
@@ -592,6 +610,7 @@ partial class FarinaBook : Window
                 Row(T("Mixer applicazioni", "App mixer"), T("Regola le singole app", "Adjust individual apps"), () => Navigate(8));
                 break;
             case 5:
+                if(testing){Row("Wi-Fi","1 Gbps");Row("Bluetooth",T("Attivo","On"));break;}
                 RadioRow("Wi-Fi", wlan);
                 RadioRow("Bluetooth", bluetooth);
                 Row(T("Connessione Wi-Fi", "Wi-Fi connection"), wifi ? T("Connesso", "Connected") : T("Non connesso", "Offline"));
@@ -600,7 +619,9 @@ partial class FarinaBook : Window
                 break;
             case 6:
                 Row(T("Batteria", "Battery"), Battery() + "   ·   " + Power());
-                Row(T("Piano attivo", "Active plan"), Plan());
+                Row(T("Piano attivo", "Active plan"), testing?plan:Plan());
+                if(Features.On(Mod.Power))Row("FarinaPower",T("Profili CPU","CPU profiles"),()=>OpenCenter(Mod.Power));
+                if(testing)break;
                 try
                 {
                     TimeoutRow(false, false);
@@ -612,7 +633,7 @@ partial class FarinaBook : Window
                 break;
             case 8:
                 Row(T("Torna ad Audio", "Back to Sound"), speaker, () => Navigate(4));
-                Mix();
+                if(testing){Row("Music","46%");Row("Browser","72%");}else Mix();
                 break;
             case 7:
                 Row(T("Aspetto", "Appearance"), dark ? T("Scuro", "Dark") : T("Chiaro", "Light"), () => { dark = !dark; Draw(); });
@@ -666,7 +687,7 @@ partial class FarinaBook : Window
     }
     void Refresh(bool first)
     {
-        if ((WindowState == WindowState.Minimized && !testing) || busy || dragging || writing || popup > 0)
+        if (testing || WindowState == WindowState.Minimized || busy || dragging || writing || popup > 0)
             return;
         busy = true;
         int revision = lightRevision;
@@ -677,7 +698,7 @@ partial class FarinaBook : Window
                 status = HaloEngine.Status;
                 live = status.StartsWith("Live ", StringComparison.Ordinal);
                 if (first || page == 1 && !live && !HaloEngine.DesktopOpen)
-                    hardware = previewProfile ?? TouchBarProfile.Read();
+                    hardware = TouchBarProfile.Read();
                 if (first)
                 {
                     model = Query(@"root\cimv2", "Win32_ComputerSystem", "Model");
@@ -720,7 +741,7 @@ partial class FarinaBook : Window
 
             }
             catch { }
-            _ = Dispatcher.BeginInvoke(new Action(() => { busy = false; if (!dragging && !writing && popup == 0 && Mouse.LeftButton != MouseButtonState.Pressed && Mouse.Captured == null) Draw(); if (testing) { for (int i = 1; i <= 10; i++) { Navigate(i); UpdateLayout(); } Navigate(previewPage); UpdateLayout(); var img = new RenderTargetBitmap((int)root.Width, (int)root.Height, 96, 96, PixelFormats.Pbgra32); img.Render(root); var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(img)); using (var f = File.Create(IO.Combine(AppDomain.CurrentDomain.BaseDirectory, "preview.png"))) png.Save(f); Close(); } }));
+            _ = Dispatcher.BeginInvoke(new Action(() => { busy = false; if (!dragging && !writing && popup == 0 && Mouse.LeftButton != MouseButtonState.Pressed && Mouse.Captured == null) Draw();  }));
         });
     }
     Swipe swipe;
@@ -760,8 +781,17 @@ partial class FarinaBook : Window
         Height = 379;
         root = new Canvas { Width = 356, Height = 379 };
         Content = root;
+        if(testing){
+            hardware=previewProfile??TouchBarProfile.Identify("MacBookPro16,1",PanelBinding.VBoxUsb,true);
+            live=HaloEngine.Physical;fn=true;
+            status=live?"Live 2008x60 favorites=5 ":"";
+            speaker=T("Altoparlanti","Speakers");micName=T("Integrato","Built-in");
+            volume=46;micro=72;keyboard=45;brightness=68;level="68%";privacy.Cam=0;micMute=true;
+            model="MacBookPro16,1";cpu="Intel Core i7";ram="16 GB";display="3072 × 1920";
+            plan=T("Bilanciato","Balanced");gpu="AMD Radeon Pro";pad=new uint[]{0,0,0,1,1,1,11,0,0,0};
+        }
         Draw();
-        Loaded += (s, e) => Refresh(true);
+        if(!testing)Loaded += (s, e) => Refresh(true);
         if (!testing)
         {
             SourceInitialized += (s, e) => { var src = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this); src.AddHook((IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled) => { if (dock && msg == 0x21) { handled = true; return (IntPtr)3; } return IntPtr.Zero; }); };
@@ -774,7 +804,7 @@ partial class FarinaBook : Window
                 swipe.Start();
             }
             catch { swipe.Dispose(); swipe = new Swipe(); }
-            Closed += (s, e) => { watch.Stop(); swipe.Dispose(); };
+            Closed += (s, e) => { watch.Stop(); swipe.Dispose();center?.Close(); };
             Deactivated += (s, e) => { if (!dock && popup == 0 && !dragging) Hide(); };
             var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
             tick.Tick += (s, e) => { if (IsVisible) Refresh(false); };
@@ -803,6 +833,12 @@ partial class FarinaBook : Window
         finally { preparing = false; }
     }
     static int previewPage;
+    void LaunchDesktop(){
+        if(MusicServices.InCall || HaloEngine.Physical){Reveal();return;}
+        if(!Features.On(Mod.Simulator)){OpenCenter(Mod.Simulator);return;}
+        if(!HaloEngine.DesktopOpen)HaloEngine.OpenDesktop("",false);
+        else OpenCenter(Mod.Simulator);
+    }
     [STAThread]
     static void Main(string[] args)
     {
@@ -857,6 +893,8 @@ partial class FarinaBook : Window
         en = args.Contains("--en") || (!args.Contains("--it") && !UiLanguage.Italian);
         if (testing)
         {
+            if(args.Contains("--brand")){HubBrand.Export(new FarinaBook().root);return;}
+            if(args.Contains("--center")){new FeatureCenter(dark).Preview(dark?"night-":"day-");return;}
             if(args.Contains("--music-panels")){
                 var test=new FarinaBook();
                 foreach(int index in new[]{0,12,13,14,10}){
@@ -879,44 +917,57 @@ partial class FarinaBook : Window
             if (args.Contains("--t1-demo")) previewProfile = TouchBarProfile.Identify("MacBookPro14,3", PanelBinding.Missing, false);
             if (args.Contains("--meeting-demo")) Meeting.Current=CallState.Sample;
             if (previewPage < 0 || previewPage > 15) { Environment.ExitCode = 2; return; }
-            new Application().Run(new FarinaBook());
+            var preview=new FarinaBook();
+            preview.Navigate(previewPage);
+            var dimensions=new Size(preview.root.Width,preview.root.Height);
+            preview.root.Measure(dimensions);preview.root.Arrange(new Rect(dimensions));preview.root.UpdateLayout();
+            var render=new RenderTargetBitmap((int)dimensions.Width,(int)dimensions.Height,96,96,PixelFormats.Pbgra32);
+            render.Render(preview.root);
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(render));
+            using var output=File.Create(IO.Combine(AppContext.BaseDirectory,"preview.png"));encoder.Save(output);
             return;
         }
+        bool desktopRequested=args.Contains("--desktop");
+        using var desktopEvent=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\FarinaBookDesktopV1");
         using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\FarinaBookPanel05", out bool owner);
         if (!owner)
         {
-            if (!args.Contains("--tray"))
-                signal.Set();
+            if(desktopRequested)desktopEvent.Set();
+            else if (!args.Contains("--tray"))signal.Set();
             return;
         }
-        if (!HaloEngine.Physical && HaloEngine.Prepared &&
+        if (!desktopRequested && !HaloEngine.Physical && HaloEngine.Prepared &&
             TouchBarProfile.Identify(TouchBarProfile.ReadModel(), PanelBinding.Unknown, false).Family == MacFamily.T2)
         {
             signal.Dispose();
             var child = new ProcessStartInfo(HaloEngine.HardwareExe);
+            if(desktopRequested)child.ArgumentList.Add("--desktop");
             if (args.Contains("--tray")) child.ArgumentList.Add("--tray");
             if (args.Contains("--browser-preview")) child.ArgumentList.Add("--browser-preview");
             Process.Start(child);
             return;
         }
-        var app = new Application();
+        var app = new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
         var win = new FarinaBook();
+        app.MainWindow=win;
         var w = ThreadPool.RegisterWaitForSingleObject(signal, (s, t) => win.Dispatcher.BeginInvoke(new Action(win.Reveal)), null, -1, false);
         win.ShowActivated = false;
         win.Opacity = 0;
         win.Show();
         win.Hide();
         win.Opacity = 1;
-        if (!args.Contains("--tray"))
-            win.Reveal();
+        if (!desktopRequested && !args.Contains("--tray"))win.Reveal();
         MeetingMonitor.Start();
         HaloEngine.Start(args.Contains("--browser-preview"));
+        win.StartCenter();
+        var desktopWait=ThreadPool.RegisterWaitForSingleObject(desktopEvent,(_,_)=>win.Dispatcher.BeginInvoke(new Action(win.LaunchDesktop)),null,-1,false);
+        if(desktopRequested)win.LaunchDesktop();
         if(args.Contains("--show-music"))DeskTools.Request(MusicDeck.Now);
         try
         {
             app.Run();
         }
-        finally { MeetingMonitor.Stop(); HaloEngine.Stop(); w.Unregister(null); }
+        finally { CenterService.Stop(); MeetingMonitor.Stop(); HaloEngine.Stop(); w.Unregister(null);desktopWait.Unregister(null); }
         if (win.restart)
         {
             signal.Dispose();

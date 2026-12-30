@@ -62,6 +62,7 @@ class HaloDeck
                 string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
                 Directory.CreateDirectory(data);
                 Directory.SetCurrentDirectory(data);
+                Features.Load();
             }
         }
         if (args.Contains("--check-picker"))
@@ -83,7 +84,7 @@ class HaloDeck
         bool enablePreview = args.Contains("--browser-preview");
         using var unique = new Mutex(true, "Local" + (char)92 + (test ? "HaloDeckCheck" : "HaloDeckPanel"), out var first);
         if (!first && !test && !embedded)
-            MessageBox.Show(UiLanguage.T("HaloDeck è già in esecuzione. Chiudi la barra attiva prima di cambiare modalità.", "HaloDeck is already running. Close it before switching modes."), "HaloDeck");
+            MessageBox.Show(UiLanguage.T("Farina Hub è già in esecuzione. Chiudi la barra attiva prima di cambiare modalità.", "Farina Hub is already running. Close it before switching modes."), "Farina Hub");
         if (!first)
             return 2;
         try
@@ -91,7 +92,7 @@ class HaloDeck
             Log("Opening");
             var q = new ConcurrentQueue<TouchEventArgs>();
             using var dev = test || desktop ? null : new PanelSession(q);
-            using var tray = !embedded && !test && !desktop ? new NotifyIcon { Icon = SystemIcons.Application, Text = "HaloDeck", Visible = true, ContextMenuStrip = new ContextMenuStrip() } : null;
+            using var tray = !embedded && !test && !desktop ? new NotifyIcon { Icon = SystemIcons.Application, Text = "Farina Hub", Visible = true, ContextMenuStrip = new ContextMenuStrip() } : null;
             bool quitting = false;
             if (tray != null)
                 tray.ContextMenuStrip!.Items.Add(UiLanguage.T("Esci", "Quit"), null, (_, _) => quitting = true);
@@ -131,7 +132,7 @@ class HaloDeck
             var strip = new AppStrip(w);
             var reorder=new FavoriteDrag(w);
             var swipe=new PageSwipe(w);
-            bool podsShown=false,podsDown=false;
+            OutputInfo shownOutput=OutputInfo.Empty,outputDown=OutputInfo.Empty;
             Tile[]? visible = null;
             int lastFavorites = -1;
             if (test)
@@ -159,6 +160,9 @@ class HaloDeck
                 sound.Level = .42f;
             var player = embedded ? MusicServices.Shared : new Player();
             var music=new MusicDeck();
+            using var analyzer=new Spectrum();
+            long brightAt=0;bool noticeShown=false;
+            OutputInfo priorRoute=OutputInfo.Empty;
             long homeDown=0;
             bool suppressMusic=false,returnMusic=false;
             Track homeTrack=Track.Empty;
@@ -228,6 +232,7 @@ class HaloDeck
                 }
                 if (dev != null && !dev.Ready(link))
                 {
+                    analyzer.Update(false);
                     link?.Offline();
                     shownPage = -1;
                     DiscardInput();
@@ -284,7 +289,6 @@ class HaloDeck
                         if(page>=DeskTools.Hub) opened=track.Id;
                         shownPage=-1;
                         if(page==DeskTools.BeforeCall){privacy.Read();sound.Refresh();}
-                        if(page==MusicDeck.Ears)music.OpenPods();
                     }
                 }
                 if (drag == 2 && (origin.Id != track.Id || !track.Seek))
@@ -310,14 +314,21 @@ class HaloDeck
                         if (back == 5)
                             back = 0;
                     }
-                    else if (call == null && !background && track.Id != opened)
+                    else if (call == null && !background && (track.Id != opened || page==DeskTools.Office && tools.InBrowser && track.Playing))
                     {
-                        var targetPage=MusicServices.Destination(page,track,false,false,suppressMusic,player.Pinned!=null);
-                        if(page!=targetPage){page=targetPage;opened=track.Id;}
+                        int originPage=DeskTools.MediaPage(page,tools.InBrowser);
+                        var targetPage=MusicServices.Destination(originPage,track,false,false,suppressMusic,player.Pinned!=null);
+                        if(originPage!=targetPage){page=targetPage;opened=track.Id;}
                     }
                 }
-                bool podsOnHome=HomeBar.UsePods(Earbuds.Route,background || call!=null || MusicServices.InCall);
-                bool dirty=page!=shownPage || strip.Offset!=strip.Target || page==0 && podsShown!=podsOnHome;
+                var output=Earbuds.Route;
+                if(page!=5)brightAt=tick;
+                if(!test && page==0 && priorRoute.Volume>=0 && output.Volume>=0 && !priorRoute.SameDestination(output)
+                    && Features.On(Mod.Island) && !MusicServices.InCall) SurfaceEffects.Note(output.Title);
+                priorRoute=output;
+                bool podsOnHome=HomeBar.UsePods(output,background || call!=null || MusicServices.InCall);
+                bool dirty=page!=shownPage || strip.Offset!=strip.Target || (page is 0 or MusicDeck.Now or DeskTools.Mixer) && !shownOutput.SameDestination(output);
+                if(down<0 && noticeShown!=SurfaceEffects.Visible(page,tick))dirty=true;
                 if(page==0 && badgeShown!=(tools.Badge(tick)!=null))dirty=true;
                 if (visible != fav.Tiles)
                 {
@@ -338,6 +349,10 @@ class HaloDeck
                     strip.Step(tick);
                 while (q.TryDequeue(out var raw))
                 {
+                    brightAt=tick;
+                    if(noticeShown && page==0 && raw.TouchEventType==TouchEventType.TouchDown){
+                        SurfaceEffects.Clear();DiscardInput();dirty=true;break;
+                    }
                     dirty=true;
                     if (!BarLayout.AcceptFrame(shownPage, page, stop.IsCancellationRequested))
                     {
@@ -377,8 +392,14 @@ class HaloDeck
                         continue;
                     }
                     if (page>=DeskTools.Hub) {
+                        int priorEpoch=tools.Epoch;
                         page=tools.Touch(page,e.TouchEventType,e.X,w,Environment.TickCount64,sound);
+                        if(page==0){opened=track.Id;suppressMusic=true;}
+                        if(page is MusicDeck.Now or MusicDeck.Ears){opened=track.Id;suppressMusic=false;}
                         if(e.TouchEventType==TouchEventType.TouchUp)touches++;
+                        // A different module may use the same page number. Flush stale events
+                        // before a second tap reaches controls the user hasn't seen yet.
+                        if(priorEpoch!=tools.Epoch){shownPage=-1;DiscardInput();break;}
                         continue;
                     }
                     if (page == 10 && call != null)
@@ -392,7 +413,7 @@ class HaloDeck
                     {
                         down = e.X;
                         swipe.Begin(page,down);
-                        podsDown=podsShown;
+                        outputDown=shownOutput;
                         homeDown=tick;
                         reorder.Begin(page,e.X,tick,visible.Length,strip);
                         homeTrack=track;
@@ -457,7 +478,7 @@ class HaloDeck
                             if (visible == fav.Tiles)
                             {
                                 if (choice > 0)
-                                    fav.Tap(choice);
+                                    fav.Tap(choice,visible);
                                 else if (choice == 0 && visible.Length < 4)
                                     fav.Edit();
                             }
@@ -545,7 +566,7 @@ class HaloDeck
                         else if (slot >= 10)
                             fav.Edit();
                         else if (slot == Slot(down, 6))
-                            fav.Tap(slot);
+                            fav.Tap(slot,visible);
                     }
                     else if (page == 3)
                     {
@@ -559,8 +580,8 @@ class HaloDeck
                     {
                         if (slot == 0)
                             page = 0;
-                        else if (slot < 3)
-                            page = 6;
+                        else if (slot == 1)page = 6;
+                        else if (slot == 2)DeskTools.ShowFeature();
                         else if (slot < 5)
                         {
                             page = slot==3?MusicDeck.Now:track.Source != null ? 5 : 1;
@@ -635,16 +656,10 @@ class HaloDeck
                                 privacy.ToggleCamera();
                                 break;
                             case 11:
-                                if(podsDown!=podsOnHome)break;
-                                if(podsOnHome){
-                                    page=MusicDeck.Ears;music.OpenPods();opened=track.Id;
-                                    sound.Refresh();
-                                    break;
-                                }
-                                back = 0;
-                                page = 4;
-                                timeout = tick + 4000;
-                                sound.Refresh();
+                                if(!outputDown.SameDestination(Earbuds.Route))break;
+                                if(background){back=0;page=4;timeout=tick+4000;sound.Refresh();break;}
+                                page=DeskTools.Mixer;
+                                opened=track.Id;
                                 break;
                         }
                     }
@@ -677,33 +692,41 @@ class HaloDeck
                         Press(new[] { 0, 0, 0, 0, 0, 0, 177, 179, 176, 0, 0, 0 }[slot]);
                     down = -1;
                 }
-                if (!test && page==2 && frame % 15 == 0)
+                if (!test && DeskTools.SamplesCpu(page) && frame % 15 == 0)
                 {
                     GetSystemTimes(out long a, out long b, out long c);
                     long total = b - k + c - u;
                     if (total > 0)
                         cpu = (int)Math.Clamp(100 - 100 * (a - i) / total, 0, 100);
+                    Diagnostics.LoadCpu(cpu);
                     i = a;
                     k = b;
                     u = c;
                 }
+                bool listening=!test && tools.Listening(page) && !fn.Active;
+                analyzer.Update(listening,output.Endpoint);
                 // Input, Fn, power and call detection keep running between frames.
                 // Idle USB panels need only an occasional refresh, not a full stream.
                 if(!test && dev!=null && !dirty && tick<nextDraw && drag==0 && down<0 && !tools.Touching && !music.Touching && !layout.Held) {
                     Thread.Sleep(29);
                     continue;
                 }
-                nextDraw=tick+(page switch{1=>55,5=>130,10=>90,MusicDeck.Now when track.Playing=>380,DeskTools.Reader=>160,DeskTools.Office=>300,4 or 8 or 9=>250,_=>850});
+                nextDraw=tick+(listening?65:SurfaceEffects.Visible(page,tick)?80:page switch{DeskTools.Library=>420,1=>55,5=>130,10=>90,MusicDeck.Now when track.Playing=>380,DeskTools.Mixer=>350,DeskTools.Reader=>160,DeskTools.Office=>300,4 or 8 or 9=>250,_=>850});
                 if (enablePreview && !test && !track.Music && drag == 2 && origin.Id == track.Id && player.Rejected <= tick)
                     browser.Update();
                 else
                     browser.Dispose();
+                if(page is 0 or MusicDeck.Now or DeskTools.Mixer)shownOutput=output;
+                if(!test && page!=shownPage && page is DeskTools.Mixer or MusicDeck.Ears){
+                    sound.Refresh();
+                    if(page==DeskTools.Mixer)tools.PrepareMixer(tick);
+                }
                 using (var g = Graphics.FromImage(content))
                 {
                     g.Clear(Color.Black);
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                    Color C(int x) => palettes[theme][x];
+                    Color C(int x) => x==0 && !test?SurfaceEffects.Accent(palettes[theme][0],tick):palettes[theme][x];
                     void Glass(RectangleF r, bool lit = false) =>
                         DeckFrame.Draw(g,r.X,r.Width,lit?DeckFrame.Active:DeckFrame.Slate);
                     void Key(int x, int n, string s, int col)
@@ -797,7 +820,8 @@ class HaloDeck
                         else if (page == 7)
                         {
                             Key(0, 1, "‹  Home", 1);
-                            Key(1, 2, UiLanguage.T("Preferiti", "Favorites"), 1);
+                            Key(1, 1, UiLanguage.T("Preferiti", "Favorites"), 1);
+                            Key(2, 1, UiLanguage.T("Funzioni", "Features"), 1);
                             Key(3, 1, UiLanguage.T("♫  Musica", "♫  Music"), 0);
                             Key(4, 1, "Video", 1);
                             Key(5, 2, UiLanguage.T("Sistema", "System"), 1);
@@ -807,16 +831,15 @@ class HaloDeck
                         }
                         else if (page == 0)
                         {
-                            podsShown=podsOnHome;
-                            HomeBar.Draw(g,w,C(0),strip,fav.Tiles,fav.Note,drag==4 || swipe.Moved || down<0 ? -1 : Slot(down,0),
+                            HomeBar.Draw(g,w,C(0),strip,visible,fav.Note,drag==4 || swipe.Moved || down<0 ? -1 : Slot(down,0),
                                 tools.Badge(tick),desktop,privacy.Mic,privacy.Cam,privacy.Busy!=0,sound.Muted,sound.Level,
-                                track.Playing,podsShown);
+                                track.Playing,podsOnHome);
                         }
                         else
                             if (page == 6)
                             {
                                 Key(0, 1, "‹  Home", 0);
-                                var tiles = fav.Tiles;
+                                var tiles = visible;
                                 for (int j = 0; j < tiles.Length; j++)
                                 {
                                     Key(j + 1, 1, "", 1);
@@ -864,11 +887,21 @@ class HaloDeck
                             }
                     if(down>=0 && reorder.Active && page is 0 or 6)reorder.Draw(g,visible,C(0));
                     else if(down>=0 && drag==0 && !fn.Active)swipe.Draw(g,page,back,font,fmt,C(0));
+                    noticeShown=!test && !fn.Active && down<0 && !reorder.Active && SurfaceEffects.Visible(page,tick);
+                    if(noticeShown)SurfaceEffects.Draw(g,w,tick);
+                    if(!test && page==5 && track.Playing && !track.Music && tick-brightAt>4500 && Features.On(Mod.Cinema) &&
+                        !fn.Active && down<0 && drag==0 && !MusicServices.InCall){
+                        using var dim=new SolidBrush(Color.FromArgb(166,0,0,0));
+                        g.FillRectangle(dim,0,0,w,60);
+                    }
                 }
                 badgeShown=tools.Badge(tick)!=null;
                 if (wideFrame != null) layout.Compose(wideFrame, content);
                 // Discard touches queued during the transition before presenting new controls.
-                if (shownPage != page) DiscardInput();
+                if (shownPage != page){
+                    DiscardInput();
+                    if(!test && page==MusicDeck.Ears)music.OpenPods();
+                }
                 if (window != null)
                 {
                     if (!window.PaintFrame(bmp))
@@ -918,6 +951,7 @@ class HaloDeck
                         if (!dev!.SubmitRgbaFrame(data.Scan0, frameWidth * h * 4))
                         {
                             shownPage = -1;
+                            analyzer.Update(false);
                             link?.Offline();
                             continue;
                         }
@@ -956,7 +990,7 @@ class HaloDeck
             Log("Stopped");
             return 0;
         }
-        catch (Exception e) { Log(e.ToString()); if (!embedded && !test && !args.Contains("--smoke-desktop")) MessageBox.Show(e.Message, "HaloDeck"); return 1; }
+        catch (Exception e) { Log(e.ToString()); if (!embedded && !test && !args.Contains("--smoke-desktop")) MessageBox.Show(e.Message, "Farina Hub"); return 1; }
     }
     static void Press(int key)
     {

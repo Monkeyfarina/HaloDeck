@@ -36,7 +36,7 @@ class FnSetup
             if (args.Length < 2)
             {
                 string msg = remove
-                    ? T("Remove the HaloDeck Fn helper and its sign-in task?", "Rimuovere il componente Fn e la sua attività di accesso?")
+                    ? T("Remove the Farina Hub Fn helper and its sign-in task?", "Rimuovere il componente Fn e la sua attività di accesso?")
                     : T("Enable physical Fn on this Boot Camp Mac? A helper will run as administrator at sign-in to listen for Apple Fn events. Tested on MacBookPro16,1 only. No driver changes.",
                         "Attivare Fn fisico su questo Mac Boot Camp? Un componente amministrativo ascolterà gli eventi Fn di Apple a ogni accesso. Provato solo su MacBookPro16,1. Nessuna modifica ai driver.");
                 if (MessageBox.Show(msg, Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 2;
@@ -105,7 +105,7 @@ class FnSetup
                     throw new Exception(T("AppleKeyboardInternalUSB.sys required.", "È necessario AppleKeyboardInternalUSB.sys."));
                 if (Directory.Exists(root)) throw new Exception(T("HaloDeckFn directory already exists.", "La cartella HaloDeckFn esiste già."));
                 dynamic def = scheduler.NewTask(0);
-                def.RegistrationInfo.Description = "HaloDeck physical Fn support for Apple Boot Camp";
+                def.RegistrationInfo.Description = "Farina Hub physical Fn support for Apple Boot Camp";
                 def.Principal.UserId = sid;
                 def.Principal.LogonType = 3;
                 def.Principal.RunLevel = 1;

@@ -17,7 +17,7 @@ New-Item "$payload/Source" -ItemType Directory | Out-Null
 Copy-Item "$root/src/*.cs","$root/src/HaloDeck.csproj","$root/src/HaloDeck.ico","$PSScriptRoot/upstream.txt" "$payload/Source"
 New-Item "$payload/Source/suite" -ItemType Directory | Out-Null
 Copy-Item "$root/suite/*.cs","$root/suite/FarinaBook.csproj" "$payload/Source/suite"
-Copy-Item "$root/LICENSE","$root/NOTICE.md","$root/docs/NAudio-LICENSE.txt","$root/docs/HARDWARE.md","$root/docs/WINDOWS-COMPATIBILITY.md","$root/docs/TOOLS.md","$root/docs/MUSIC.md" $payload
+Copy-Item "$root/LICENSE","$root/NOTICE.md","$root/docs/NAudio-LICENSE.txt","$root/docs/HARDWARE.md","$root/docs/WINDOWS-COMPATIBILITY.md","$root/docs/TOOLS.md","$root/docs/MUSIC.md","$root/docs/HUB.md" $payload
 $packages=if($env:NUGET_PACKAGES){$env:NUGET_PACKAGES}else{Join-Path $HOME ".nuget/packages"}
 $deps=(Get-Content "$payload/FarinaBook.deps.json" -Raw|ConvertFrom-Json).libraries.psobject.Properties.Name
 foreach($name in "Microsoft.NETCore.App.Runtime.win-x64","Microsoft.WindowsDesktop.App.Runtime.win-x64"){

@@ -7,6 +7,7 @@ using Status = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPl
 sealed class Sound : IDisposable
 {
     MMDevice? device;
+    internal string Endpoint {get; private set;}="";
     public float Level = -1;
     public bool Muted;
     public void Refresh()
@@ -17,11 +18,12 @@ sealed class Sound : IDisposable
             var next = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             device?.Dispose();
             device = next;
+            Endpoint = next.ID;
             var v = device.AudioEndpointVolume;
             Level = v.MasterVolumeLevelScalar;
             Muted = v.Mute;
         }
-        catch { Level = -1; }
+        catch { Endpoint=""; Level = -1; Muted=false; }
     }
     public void Set(float level)
     {

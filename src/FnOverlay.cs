@@ -33,7 +33,7 @@ sealed class FnOverlay
     }
     public static void Check()
     {
-        for (int i = 0; i <= MusicDeck.Ears; i++)
+        for (int i = 0; i <= DeskTools.Library; i++)
         {
             var fn = new FnOverlay();
             int p = i;

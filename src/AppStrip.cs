@@ -1,5 +1,5 @@
 // Keep the drag separate from scrolling. A long hold owns the release,
- // even if the user decides to put the tile back in the original place.
+// even if the user decides to put the tile back in the original place.
 sealed class FavoriteDrag(int width)
 {
     internal int Source {get;private set;}=-1;
@@ -27,9 +27,11 @@ sealed class FavoriteDrag(int width)
         if(!Active && now-began>=520)Active=true;
         if(!Active)return;
         float slot=x/unit-1;
-        int direction=!home?0:slot<.32f?-1:slot>3.68f?1:0;
+        // Time outside the strip cannot count towards the edge dwell.
+        int direction=!home || slot<0 || slot>=4 || Math.Abs(initial-x)<=unit*.2f
+            ? 0 : slot<.32f?-1:slot>3.68f?1:0;
         if(direction!=edge){edge=direction;advance=now+420;}
-        if(edge!=0 && now>=advance && Math.Abs(initial-x)>unit*.2f && slot>=0 && slot<4){
+        if(edge!=0 && now>=advance){
             Offset=Math.Clamp(Offset+edge,0,Math.Max(0,count-4));
             advance=now+360;
         }

@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
 !include "MUI2.nsh"
@@ -15,10 +15,10 @@ InstallDir "$LOCALAPPDATA\Programs\FarinaBook"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
 !insertmacro MUI_RESERVEFILE_LANGDLL
-VIProductVersion "0.12.0.6"
+VIProductVersion "0.13.0.2"
 VIAddVersionKey "ProductName" "FarinaBook"
 VIAddVersionKey "FileDescription" "FarinaBook Setup (Windows x64)"
-VIAddVersionKey "FileVersion" "0.12.0"
+VIAddVersionKey "FileVersion" "0.13.0"
 VIAddVersionKey "LegalCopyright" "FarinaBook contributors"
 !define MUI_ICON "..\src\HaloDeck.ico"
 !define MUI_UNICON "..\src\HaloDeck.ico"
@@ -37,18 +37,18 @@ VIAddVersionKey "LegalCopyright" "FarinaBook contributors"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Italian"
-LangString Welcome ${LANG_ENGLISH} "Install FarinaBook for your account. Open Win+A for trackpad gestures, audio, display, power and HaloDeck.$\r$\n$\r$\nPhysical Touch Bar support needs a prepared USB/IP device and internet for the first build. Setup leaves drivers unchanged. Choose whether to start at sign-in on the next page."
-LangString Welcome ${LANG_ITALIAN} "Installa FarinaBook per il tuo account. Premi Win+A per gestire trackpad, audio, schermo, energia e HaloDeck.$\r$\n$\r$\nLa Touch Bar fisica richiede USB/IP già configurato e Internet per la prima compilazione. I driver restano invariati. Nella pagina successiva scegli se avviare la suite con Windows."
-LangString Ready ${LANG_ENGLISH} "Press Win+A and select HaloDeck. Choose a Windows display for HaloDeck Desktop or set up a prepared T2 Touch Bar. For browser calls, open Meeting and load the extension. Physical Fn requires administrator access. Use the gear to quit."
-LangString Ready ${LANG_ITALIAN} "Premi Win+A e apri HaloDeck. Scegli uno schermo per HaloDeck Desktop o configura una Touch Bar T2 predisposta. Per le chiamate web apri Riunione e carica l’estensione. Fn fisico richiede privilegi amministrativi. Per uscire usa l’ingranaggio."
+LangString Welcome ${LANG_ENGLISH} "Install FarinaBook for your account. Open Win+A for trackpad gestures, audio, display, power and Farina Hub.$\r$\n$\r$\nPhysical Touch Bar support needs a prepared USB/IP device and internet for the first build. Setup leaves drivers unchanged. Choose whether to start at sign-in on the next page."
+LangString Welcome ${LANG_ITALIAN} "Installa FarinaBook per il tuo account. Premi Win+A per gestire trackpad, audio, schermo, energia e Farina Hub.$\r$\n$\r$\nLa Touch Bar fisica richiede USB/IP già configurato e Internet per la prima compilazione. I driver restano invariati. Nella pagina successiva scegli se avviare la suite con Windows."
+LangString Ready ${LANG_ENGLISH} "Press Win+A and select Touch Bar. Choose a Windows display for Farina Hub Desktop or set up a prepared T2 Touch Bar. For browser calls, open Meeting and load the extension. Physical Fn requires administrator access. Use the gear to quit."
+LangString Ready ${LANG_ITALIAN} "Premi Win+A e apri Touch Bar. Scegli uno schermo per Farina Hub Desktop o configura una Touch Bar T2 predisposta. Per le chiamate web apri Riunione e carica l’estensione. Fn fisico richiede privilegi amministrativi. Per uscire usa l’ingranaggio."
 LangString Start ${LANG_ENGLISH} "Open FarinaBook"
 LangString Start ${LANG_ITALIAN} "Apri FarinaBook"
-LangString KeepFn ${LANG_ENGLISH} "The optional Fn helper is shared with HaloDeck. Remove it as well? Choose No to keep it."
-LangString KeepFn ${LANG_ITALIAN} "Il componente Fn è condiviso con HaloDeck. Vuoi rimuoverlo? Scegli No per mantenerlo."
+LangString KeepFn ${LANG_ENGLISH} "The optional Fn helper is shared with Farina Hub. Remove it as well? Choose No to keep it."
+LangString KeepFn ${LANG_ITALIAN} "Il componente Fn è condiviso con Farina Hub. Vuoi rimuoverlo? Scegli No per mantenerlo."
 LangString Auto ${LANG_ENGLISH} "Start FarinaBook at sign-in"
 LangString Auto ${LANG_ITALIAN} "Avvia FarinaBook con Windows"
-LangString CloseFirst ${LANG_ENGLISH} "Quit FarinaBook from Win+A and close HaloDeck first."
-LangString CloseFirst ${LANG_ITALIAN} "Esci da FarinaBook tramite Win+A e chiudi HaloDeck prima di procedere."
+LangString CloseFirst ${LANG_ENGLISH} "Quit FarinaBook from Win+A and close Farina Hub first."
+LangString CloseFirst ${LANG_ITALIAN} "Esci da FarinaBook tramite Win+A e chiudi Farina Hub prima di procedere."
 LangString Required ${LANG_ENGLISH} "Windows 11 x64 required."
 LangString Required ${LANG_ITALIAN} "È necessario Windows 11 a 64 bit."
 LangString FnOn ${LANG_ENGLISH} "Enable"
@@ -123,7 +123,7 @@ Function un.onInit
   !insertmacro CheckRunning
   initdone:
 FunctionEnd
-Section "FarinaBook + HaloDeck" Main
+Section "FarinaBook + Farina Hub" Main
   SectionIn RO
   SetShellVarContext current
   SetOutPath "$INSTDIR"
@@ -149,17 +149,22 @@ Section "FarinaBook + HaloDeck" Main
     ClearErrors
   ${EndIf}
   CreateDirectory "$SMPROGRAMS\FarinaBook"
-  CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Desktop.lnk" "$INSTDIR\HaloDeck.exe" "--installed --desktop"
+  Delete "$SMPROGRAMS\FarinaBook\HaloDeck Desktop.lnk"
+  CreateShortcut "$SMPROGRAMS\FarinaBook\Farina Hub Desktop.lnk" "$INSTDIR\FarinaBook.exe" "--desktop"
   CreateShortcut "$SMPROGRAMS\FarinaBook\FarinaBook.lnk" "$INSTDIR\FarinaBook.exe"
   Delete "$SMSTARTUP\FarinaBook Suite.lnk"
   Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Enable.lnk"
+  Delete "$SMPROGRAMS\FarinaBook\Farina Hub Fn - Enable.lnk"
   Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Remove.lnk"
+  Delete "$SMPROGRAMS\FarinaBook\Farina Hub Fn - Remove.lnk"
   Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Attiva.lnk"
+  Delete "$SMPROGRAMS\FarinaBook\Farina Hub Fn - Attiva.lnk"
   Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Rimuovi.lnk"
-  CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Fn - $(FnOn).lnk" "$INSTDIR\FnSetup.exe" "--enable"
-  CreateShortcut "$SMPROGRAMS\FarinaBook\HaloDeck Fn - $(FnOff).lnk" "$INSTDIR\FnSetup.exe" "--remove"
+  Delete "$SMPROGRAMS\FarinaBook\Farina Hub Fn - Rimuovi.lnk"
+  CreateShortcut "$SMPROGRAMS\FarinaBook\Farina Hub Fn - $(FnOn).lnk" "$INSTDIR\FnSetup.exe" "--enable"
+  CreateShortcut "$SMPROGRAMS\FarinaBook\Farina Hub Fn - $(FnOff).lnk" "$INSTDIR\FnSetup.exe" "--remove"
   WriteRegStr HKCU "${KEY}" "DisplayName" "FarinaBook"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.12.0"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.13.0"
   WriteRegStr HKCU "${KEY}" "Publisher" "FarinaBook contributors"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\FarinaBook.exe"
@@ -191,12 +196,17 @@ Section "Uninstall"
     skipFn:
     ExecWait '"$INSTDIR\FarinaBook.exe" --unregister-meetings'
     Delete "$SMPROGRAMS\FarinaBook\HaloDeck Desktop.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\Farina Hub Desktop.lnk"
     Delete "$SMPROGRAMS\FarinaBook\FarinaBook.lnk"
     Delete "$SMSTARTUP\FarinaBook Suite.lnk"
     Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Enable.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\Farina Hub Fn - Enable.lnk"
     Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Remove.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\Farina Hub Fn - Remove.lnk"
     Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Attiva.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\Farina Hub Fn - Attiva.lnk"
     Delete "$SMPROGRAMS\FarinaBook\HaloDeck Fn - Rimuovi.lnk"
+    Delete "$SMPROGRAMS\FarinaBook\Farina Hub Fn - Rimuovi.lnk"
     RMDir "$SMPROGRAMS\FarinaBook"
     DeleteRegKey HKCU "${KEY}"
   ${EndIf}

@@ -31,6 +31,7 @@ internal static class HaloEngine
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaloDeck", "Data");
         Directory.CreateDirectory(data);
         Directory.SetCurrentDirectory(data);
+        Features.Load();
         MusicServices.LoadOptions();
         SpotifyPresets.Start(stop.Token);
         _=System.Threading.Tasks.Task.Run(()=>MusicServices.Shared.Watch(stop.Token));
@@ -67,11 +68,12 @@ internal static class HaloEngine
     // and shares the meeting state and favorites with the Win+A panel.
     internal static void OpenDesktop(string screen, bool wide, bool smoke = false)
     {
-        if (Physical || DesktopOpen || stop.IsCancellationRequested) return;
+        if (!Features.On(Mod.Simulator) || Physical || DesktopOpen || stop.IsCancellationRequested) return;
         desktop?.Dispose();
         desktop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
         DesktopFailed = false;
-        var args = new System.Collections.Generic.List<string> { "--desktop", "--display", screen };
+        var args = new System.Collections.Generic.List<string> { "--desktop" };
+        if(!string.IsNullOrEmpty(screen))args.AddRange(["--display",screen]);
         if (wide) args.Add("--wide");
         if (smoke) args.Add("--smoke-desktop");
         if (browserPreview) args.Add("--browser-preview");

@@ -29,4 +29,4 @@ dotnet run --project tests/MeetingFixture.csproj -c Release
 ./setup/Test.ps1 -Installer ./bin/release/FarinaBook-Setup.exe
 ```
 
-[Tools / Strumenti](TOOLS.md) · [Compatibility / Compatibilità](WINDOWS-COMPATIBILITY.md) · [Report a result / Segnala un risultato](https://github.com/Monkeyfarina/HaloDeck/issues/new?template=compatibility.md)
+[Tools / Strumenti](TOOLS.md) · [Compatibility / Compatibilità](WINDOWS-COMPATIBILITY.md) · [Report a result / Segnala un risultato](https://github.com/Monkeyfarina/Farinabook-hub/issues/new?template=compatibility.md)

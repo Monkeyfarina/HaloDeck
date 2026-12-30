@@ -1,6 +1,6 @@
-# Meeting Mode · 0.12.0 beta
+# Meeting Mode · 0.13.0 beta
 
-[FarinaBook Setup · Windows 11 x64](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.12.0/FarinaBook-Setup.exe) · [SHA-256](https://github.com/Monkeyfarina/HaloDeck/releases/download/v0.12.0/FarinaBook-Setup.exe.sha256)
+[FarinaBook Setup · Windows 11 x64](https://github.com/Monkeyfarina/Farinabook-hub/releases/download/v0.13.0/FarinaBook-Setup.exe) · [SHA-256](https://github.com/Monkeyfarina/Farinabook-hub/releases/download/v0.13.0/FarinaBook-Setup.exe.sha256)
 
 ![Simulated call on the Touch Bar](meeting.png)
 

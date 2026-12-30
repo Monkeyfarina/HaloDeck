@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 
 static class HardwareSetup
 {
-    const string Guide = "https://github.com/Monkeyfarina/HaloDeck/blob/main/docs/HARDWARE.md";
+    const string Guide = "https://github.com/Monkeyfarina/Farinabook-hub/blob/main/docs/HARDWARE.md";
     const string Upstream = "https://raw.githubusercontent.com/LOVEgithub12/touchbar/24a0037d7a8c1cdbfd352f9f02efc8806a393df3/WindowsTouchBar-master/WindowsTouchBar/";
     const string Sdk = "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-win-x64.zip";
     const string Digest = "0F6F74B00A3A610520F722AE54EF00FDD5039DF797EAE23F42ED705A0D7D156759CA4AEDBF888F5039D60D75E9A547E330E03E3F73A567A06C519FB09237C282";
@@ -14,7 +14,7 @@ static class HardwareSetup
     static readonly bool Italian = UiLanguage.Italian;
     static string T(string it, string en) => Italian ? it : en;
 
-    internal const string Version = "0.12.0";
+    internal const string Version = "0.13.0";
     internal static bool Installed(string directory)
     {
         try
@@ -38,12 +38,12 @@ static class HardwareSetup
             if (profile.Family != MacFamily.T2 || profile.Binding != PanelBinding.OtherDriver)
             {
                 MessageBox.Show(profile.Summary(Italian) + Environment.NewLine +
-                    T("Usa HaloDeck Desktop da Win+A. La preparazione USB è disponibile solo per un singolo display T2 compatibile.",
-                      "Use HaloDeck Desktop in Win+A. USB setup requires one compatible T2 display."), "HaloDeck");
+                    T("Usa Farina Hub Desktop da Win+A. La preparazione USB è disponibile solo per un singolo display T2 compatibile.",
+                      "Use Farina Hub Desktop in Win+A. USB setup requires one compatible T2 display."), "Farina Hub");
                 return 2;
             }
-            if (MessageBox.Show(T("La Touch Bar richiede una configurazione USB/IP separata. Il driver Apple non è stato modificato. Puoi usare HaloDeck Desktop dal menu Start. Aprire la guida?",
-                "This Touch Bar needs separate USB/IP setup. The Apple driver was left unchanged. HaloDeck Desktop is available in Start. Open the guide?"), "HaloDeck", MessageBoxButtons.YesNo) == DialogResult.Yes)
+            if (MessageBox.Show(T("La Touch Bar richiede una configurazione USB/IP separata. Il driver Apple non è stato modificato. Puoi usare Farina Hub Desktop dal menu Start. Aprire la guida?",
+                "This Touch Bar needs separate USB/IP setup. The Apple driver was left unchanged. Farina Hub Desktop is available in Start. Open the guide?"), "Farina Hub", MessageBoxButtons.YesNo) == DialogResult.Yes)
                 Process.Start(new ProcessStartInfo(Guide) { UseShellExecute = true });
             return 2;
         }
@@ -52,9 +52,9 @@ static class HardwareSetup
             return 0;
         }
         if (!check && MessageBox.Show(T("Il PC compilerà il supporto fisico da sorgenti esterni. Servono Internet e circa 2 GB liberi. Verranno scaricati SDK Microsoft, pacchetti NuGet e sette sorgenti GitHub. I driver restano invariati. Chiudi prima gli altri gestori della barra. Continuare?",
-            "Build hardware support locally? This downloads the Microsoft SDK, NuGet packages and seven GitHub source files. Allow 2 GB free space. Drivers are unchanged. Close other Touch Bar apps first."), "HaloDeck", MessageBoxButtons.OKCancel) != DialogResult.OK)
+            "Build hardware support locally? This downloads the Microsoft SDK, NuGet packages and seven GitHub source files. Allow 2 GB free space. Drivers are unchanged. Close other Touch Bar apps first."), "Farina Hub", MessageBoxButtons.OKCancel) != DialogResult.OK)
             return 2;
-        using var ui = new Form { Text = "HaloDeck   /   Touch Bar", ClientSize = new Size(500, 120), StartPosition = FormStartPosition.CenterScreen, ControlBox = false, Font = new Font("Segoe UI", 11) };
+        using var ui = new Form { Text = "Farina Hub   /   Touch Bar", ClientSize = new Size(500, 120), StartPosition = FormStartPosition.CenterScreen, ControlBox = false, Font = new Font("Segoe UI", 11) };
         var status = new Label { Bounds = new Rectangle(22, 16, 462, 46) };
         ui.Controls.Add(status);
         ui.Controls.Add(new ProgressBar { Bounds = new Rectangle(22, 70, 452, 16), Style = ProgressBarStyle.Marquee });
@@ -75,7 +75,7 @@ static class HardwareSetup
                 }
                 catch { }
                 if (!check)
-                    MessageBox.Show(e.Message, "HaloDeck");
+                    MessageBox.Show(e.Message, "Farina Hub");
             }
             finally { ui.Close(); }
         };
@@ -154,7 +154,7 @@ static class HardwareSetup
                 await Fetch(Sdk, zip, Digest, true);
             string sdk = Path.Combine(dir, "sdk");
             await Task.Run(() => ZipFile.ExtractToDirectory(zip, sdk));
-            progress.Report(T("3/4  Compilazione di HaloDeck", "3/4  Building HaloDeck"));
+            progress.Report(T("3/4  Compilazione di Farina Hub", "3/4  Building Farina Hub"));
             string build = Path.Combine(dir, "publish");
             await Execute(Path.Combine(sdk, "dotnet.exe"), dir, "publish", Path.Combine(suite, "FarinaBook.csproj"), "-r", "win-x64", "-c", "Release", "--self-contained", "true", "--source", "https://api.nuget.org/v3/index.json", "-p:TouchBarRoot=" + ext, "-p:UseSharedCompilation=false", "--disable-build-servers", "-o", build);
             progress.Report(T("4/4  Prova senza accesso USB", "4/4  Testing without USB access"));

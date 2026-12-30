@@ -72,16 +72,22 @@ sealed class DesktopBar : Form
         int h = Math.Min(Math.Max(1, area.Height), Math.Max(46, size * height / width));
         return new Rectangle(area.Left + (area.Width - size) / 2, area.Bottom - h, size, h);
     }
+    int zoom;
     bool Place()
     {
         Screen? screen = target == null ? Screen.PrimaryScreen :
             Screen.AllScreens.FirstOrDefault(s => s.DeviceName == target);
         if (screen == null) return false;
         var area = screen.WorkingArea;
-        if (lastArea == area) return true;
+        int scale=Features.On(Mod.Simulator)?Features.Settings.Zoom:100;
+        if (lastArea == area && scale==zoom) return true;
+        zoom=scale;
         if (!lastArea.IsEmpty) pointer.Reset();
         lastArea = area;
         var bounds = Fit(area, canvasWidth, canvasHeight, target != null);
+        int scaled=Math.Clamp(bounds.Width*zoom/100,1,area.Width);
+        int height=Math.Clamp(bounds.Height*zoom/100,30,Math.Max(30,area.Height));
+        bounds=new Rectangle(area.Left+(area.Width-scaled)/2,area.Bottom-height,scaled,height);
         ClientSize = bounds.Size;
         Location = target != null ? bounds.Location :
             new Point(area.Left + (area.Width - Width) / 2, Math.Max(area.Top, area.Bottom - Height - 18));
@@ -95,7 +101,7 @@ sealed class DesktopBar : Form
         canvasWidth = width;
         canvasHeight = height;
         if (smoke) Enabled = false;
-        Text = "HaloDeck   •   Desktop";
+        Text = "Farina Hub   •   Desktop";
         FormBorderStyle = target == null ? FormBorderStyle.FixedSingle : FormBorderStyle.None;
         ShowInTaskbar = target == null;
         MaximizeBox = false;

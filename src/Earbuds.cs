@@ -7,6 +7,8 @@ internal sealed record OutputInfo(string Title, bool Pods, bool InputPods, int V
     internal static readonly OutputInfo Empty=new("—",false,false,-1,false,0,0);
     internal string Endpoint {get;init;}="";
     internal string Format=>Hz<=0?"—":$"{Channels} ch · {Hz/1000d:0.#} kHz";
+    internal bool SameDestination(OutputInfo? other)=>other!=null &&
+        Endpoint==other.Endpoint && Pods==other.Pods && (Volume>=0)==(other.Volume>=0);
     internal static bool IsPods(string? name)=>name?.Contains("AirPods",StringComparison.OrdinalIgnoreCase)==true;
 }
 

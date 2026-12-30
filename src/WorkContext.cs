@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 
-internal enum DeskKind { None, Reader, Pdf, Word, Excel, Slides, Present, Game }
+internal enum DeskKind { None, Reader, Pdf, Word, Excel, Slides, Present, Game, Assistant, Browser, Discord }
 internal readonly record struct WorkContext(DeskKind Kind,nint Window)
 {
     internal static readonly WorkContext Empty=new(DeskKind.None,0);
@@ -18,16 +18,27 @@ internal readonly record struct WorkContext(DeskKind Kind,nint Window)
     struct Input {
         [FieldOffset(0)] internal uint Type;
         [FieldOffset(8)] internal ushort Key;
+        [FieldOffset(10)] internal ushort Scan;
         [FieldOffset(12)] internal uint Flags;
     }
     internal static bool IsGame(string name) => name.ToLowerInvariant() is
         "fortniteclient-win64-shipping" or "league of legends" or "valorant-win64-shipping"
         or "cs2" or "rocketleague" or "overwatch" or "r5apex" or "eldenring" or "gta5" or "gta5_enhanced";
+    internal const string AssistantFamily="OpenAI.Codex_2p2nqsd0c76g0";
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern int GetPackageFamilyName(nint process,ref uint length,StringBuilder family);
+    static string Family(Process proc){
+        uint length=128;
+        var name=new StringBuilder((int)length);
+        return GetPackageFamilyName(proc.Handle,ref length,name)==0?name.ToString():"";
+    }
     static bool IsBrowser(string name)=> name is "brave" or "chrome" or "msedge";
-    internal static DeskKind Classify(string app,string cls,string heading="")
+    internal static DeskKind Classify(string app,string cls,string heading="",string family="")
     {
         app=app.ToLowerInvariant();
         if (IsGame(app)) return DeskKind.Game;
+        if(app is "chatgpt" or "codex" && cls=="Chrome_WidgetWin_1" && family==AssistantFamily)
+            return DeskKind.Assistant;
         if (app=="winword" && cls=="OpusApp") return DeskKind.Word;
         if (app=="excel" && cls=="XLMAIN") return DeskKind.Excel;
         if (app=="powerpnt" && cls=="PPTFrameClass") return DeskKind.Slides;
@@ -50,17 +61,23 @@ internal readonly record struct WorkContext(DeskKind Kind,nint Window)
             using var proc=Process.GetProcessById(pid);
             var app=proc.ProcessName.ToLowerInvariant();
             if(IsGame(app))return new(DeskKind.Game,h);
-            if(!IsBrowser(app) && app is not ("winword" or "excel" or "powerpnt" or "acrord32" or "acrobat" or "sumatrapdf")) return Empty;
+            bool assistant=app is "chatgpt" or "codex";
+            if(!assistant && !IsBrowser(app) && app is not ("discord" or "firefox" or "winword" or "excel" or "powerpnt" or "acrord32" or "acrobat" or "sumatrapdf")) return Empty;
             var cls=new StringBuilder(128);
             GetClassNameW(h,cls,cls.Capacity);
             // Only inspect a viewer's PDF suffix in memory. Never log document or tab names.
             var title=new StringBuilder(512);
             if(IsBrowser(app) || app is "acrobat" or "acrord32" or "sumatrapdf") GetWindowTextW(h,title,title.Capacity);
-            var kind=Classify(app,cls.ToString(),title.ToString());
+            var kind=Classify(app,cls.ToString(),title.ToString(),assistant?Family(proc):"");
+            if(kind==DeskKind.None){
+                if(Features.On(Mod.Discord) && app=="discord" && cls.ToString()=="Chrome_WidgetWin_1")kind=DeskKind.Discord;
+                if(Features.On(Mod.Browser) && ((IsBrowser(app)&&cls.ToString()=="Chrome_WidgetWin_1") ||
+                    (app=="firefox" && cls.ToString()=="MozillaWindowClass")))kind=DeskKind.Browser;
+            }
             return kind==DeskKind.None ? Empty : new(kind,h);
         } catch {return Empty;}
     }
-    internal readonly record struct Shortcut(string Caption,ushort Key,ushort Modifier=0);
+    internal readonly record struct Shortcut(string Caption,ushort Key,ushort Modifier=0,ushort Extra=0);
     const ushort Ctrl=17, Shift=16;
     static readonly Shortcut[] pdf=[new("‹ Pagina",33),new("Pagina ›",34),new("Riduci",109,Ctrl),new("Ingrandisci",107,Ctrl),new("Cerca",70,Ctrl)];
     static readonly Shortcut[] word=[new("‹ Pagina",33),new("Pagina ›",34),new("Copia",67,Ctrl),new("Incolla",86,Ctrl),new("Revisione",118)];
@@ -72,21 +89,38 @@ internal readonly record struct WorkContext(DeskKind Kind,nint Window)
     static readonly Shortcut[] excelEn=[new("‹ Sheet",33,Ctrl),new("Sheet ›",34,Ctrl),new("Edit",113),new("Function",114,Shift),new("Go to",116)];
     static readonly Shortcut[] slidesEn=[new("‹ Slide",33),new("Slide ›",34),new("From start",116),new("From here",116,Shift),new("Spelling",118)];
     static readonly Shortcut[] presentEn=[new("‹ Back",33),new("Next ›",34),new("First",36),new("Last",35),new("End",27)];
-    internal static Shortcut[] KeysFor(DeskKind kind)=>!UiLanguage.Italian ? kind switch {
+    internal static Shortcut[] KeysFor(DeskKind kind)=>kind==DeskKind.Browser?
+        [new("‹ Tab",33,Ctrl),new("Tab ›",34,Ctrl),new("+ Tab",84,Ctrl),new(UiLanguage.T("Riapri","Reopen"),84,Ctrl,Shift),new(UiLanguage.T("Preferito","Bookmark"),68,Ctrl)]:
+        kind==DeskKind.Discord?[new("Mic",77,Ctrl,Shift),new("Audio",68,Ctrl,Shift),new("‹ "+UiLanguage.T("Canale","Channel"),38,18),new(UiLanguage.T("Canale","Channel")+" ›",40,18),new(UiLanguage.T("Cerca","Find"),75,Ctrl)]:
+        !UiLanguage.Italian ? kind switch {
         DeskKind.Word=>wordEn,DeskKind.Excel=>excelEn,DeskKind.Slides=>slidesEn,DeskKind.Present=>presentEn,DeskKind.Pdf=>pdfEn,_=>[]
     } : kind switch {
         DeskKind.Word=>word,DeskKind.Excel=>excel,DeskKind.Slides=>slides,DeskKind.Present=>present,DeskKind.Pdf=>pdf,_=>[]
     };
-    internal bool Send(int index)
+    internal bool Send(int index,bool codex=false)
     {
-        var list=KeysFor(Kind);
-        if ((uint)index>=list.Length || Window==0 || Meeting.Current!=null || Read()!=this) return false;
+        var list=Kind==DeskKind.Assistant?AssistantKeys.For(codex):KeysFor(Kind);
+        if (Kind==DeskKind.Assistant && !Features.On(Mod.AI))return false;
+        if ((uint)index>=list.Length || Window==0 || MusicServices.InCall || Read()!=this) return false;
+        return Chord(list[index]);
+    }
+    internal static bool InsertEmoji(nint h,string value){
+        if(h==0||value is not ("👍" or "❤️" or "😂" or "🔥")||Read().Kind==DeskKind.Game)return false;
         foreach(int key in new[]{1,2,16,17,18,91,92})if(GetAsyncKeyState(key)<0)return false;
-        var cmd=list[index];
-        static Input Stroke(ushort key,bool up) => new(){Type=1,Key=key,Flags=(up?2u:0u)+(key is 33 or 34 or 35 or 36 ? 1u:0u)};
-        Input[] strokes=cmd.Modifier==0 ? [Stroke(cmd.Key,false),Stroke(cmd.Key,true)] :
+        var strokes=value.SelectMany(c=>new[]{new Input{Type=1,Scan=c,Flags=4},new Input{Type=1,Scan=c,Flags=6}}).ToArray();
+        return h==GetForegroundWindow() && Features.On(Mod.Emoji) && !MusicServices.InCall &&
+            SendInput((uint)strokes.Length,strokes,Marshal.SizeOf<Input>())==strokes.Length;
+    }
+    internal bool Chord(Shortcut cmd){
+        if(Window==0 || Window!=GetForegroundWindow() || MusicServices.InCall || Read().Kind==DeskKind.Game)return false;
+        foreach(int key in new[]{1,2,16,17,18,91,92})if(GetAsyncKeyState(key)<0)return false;
+        if(GetAsyncKeyState(cmd.Key)<0)return false;
+        static Input Stroke(ushort key,bool up) => new(){Type=1,Key=key,Flags=(up?2u:0u)+(key is >=33 and <=40 or 91 ? 1u:0u)};
+        Input[] strokes=cmd.Extra!=0 ?
+            [Stroke(cmd.Modifier,false),Stroke(cmd.Extra,false),Stroke(cmd.Key,false),Stroke(cmd.Key,true),Stroke(cmd.Extra,true),Stroke(cmd.Modifier,true)] :
+            cmd.Modifier==0 ? [Stroke(cmd.Key,false),Stroke(cmd.Key,true)] :
             [Stroke(cmd.Modifier,false),Stroke(cmd.Key,false),Stroke(cmd.Key,true),Stroke(cmd.Modifier,true)];
-        return GetForegroundWindow()==Window && Meeting.Current==null &&
+        return GetForegroundWindow()==Window && !MusicServices.InCall &&
             SendInput((uint)strokes.Length,strokes,Marshal.SizeOf<Input>())==strokes.Length;
     }
 }
